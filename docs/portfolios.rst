@@ -24,3 +24,11 @@ across members even when they finish the same number of rounds.
 
 .. literalinclude:: ../examples/27_wolves_whales.py
    :language: python
+
+Evolutionary variants
+---------------------
+
+Compare per-island spending as one population shrinks and two retain their size.
+
+.. literalinclude:: ../examples/28_evolutionary_islands.py
+   :language: python

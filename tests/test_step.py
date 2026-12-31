@@ -29,13 +29,22 @@ def test_native_equivalence(cls, problem, direction):
     for a, b in zip(native.pop, identity.pop, strict=True):
         np.testing.assert_array_equal(a.solution, b.solution)
         assert a.target.fitness == b.target.fitness
-        if hasattr(a, "velocity"):
-            np.testing.assert_array_equal(a.velocity, b.velocity)
+        for key in ("velocity", "strategy", "win", "step"):
+            if hasattr(a, key):
+                np.testing.assert_array_equal(getattr(a, key), getattr(b, key))
         if hasattr(a, "local_solution"):
             np.testing.assert_array_equal(a.local_solution, b.local_solution)
             assert a.local_target.fitness == b.local_target.fitness
     for attr in [
         "trials",
+        "dyn_pop_size",
+        "noise",
+        "ps",
+        "pc",
+        "sigma",
+        "C",
+        "x_mean",
+        "dyn_list_cr",
         "dyn_miu_f",
         "dyn_miu_cr",
         "k_counter",
@@ -47,6 +56,10 @@ def test_native_equivalence(cls, problem, direction):
     ]:
         if hasattr(native, attr):
             np.testing.assert_array_equal(getattr(native, attr), getattr(identity, attr))
+    if hasattr(native, "dyn_pop_archive"):
+        for a, b in zip(native.dyn_pop_archive, identity.dyn_pop_archive, strict=True):
+            np.testing.assert_array_equal(a.solution, b.solution)
+            assert a.target.fitness == b.target.fitness
     assert native.generator.bit_generator.state == identity.generator.bit_generator.state
     assert native.rng.getstate() == identity.rng.getstate()
     assert step.finalize().fitness == actual.fitness

@@ -55,12 +55,43 @@ WOLF_AND_WHALE_VARIANTS = (
     m.WOA.OriginalWOAmM,
 )
 
-STATEFUL_CLASSES = (*BOUNDED_CLASSES, *WOLF_AND_WHALE_VARIANTS)
+EVOLUTIONARY_VARIANTS = (
+    m.BWOA.OriginalBWOA,
+    m.DE.SADE,
+    m.EP.LevyEP,
+    m.EP.OriginalEP,
+    m.ES.CMA_ES,
+    m.ES.LevyES,
+    m.ES.OriginalES,
+    m.ES.Simple_CMA_ES,
+    m.FEP.OriginalFEP,
+    m.FPA.OriginalFPA,
+    m.GA.BaseGA,
+    m.GA.EliteMultiGA,
+    m.GA.EliteSingleGA,
+    m.GA.MultiGA,
+    m.GA.SingleGA,
+    m.MDE.DevMDE,
+    m.MDE.OriginalMDE,
+    m.SHADE.DevL_SHADE,
+    m.SHADE.DevSHADE,
+    m.SHADE.OriginalL_SHADE,
+)
+
+STATEFUL_CLASSES = (*EVOLUTIONARY_VARIANTS, *BOUNDED_CLASSES, *WOLF_AND_WHALE_VARIANTS)
 
 
 # Additional fields that may change before a budget stop inside evolve().
+_SHADE_MEMORY = ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f", "k_counter")
 EPOCH_STATE = MappingProxyType(
     {
+        m.DE.SADE: ("ns1", "ns2", "nf1", "nf2", "crm", "p1", "dyn_list_cr"),
+        m.SHADE.DevSHADE: _SHADE_MEMORY,
+        m.SHADE.DevL_SHADE: (*_SHADE_MEMORY, "dyn_pop_size"),
+        m.SHADE.OriginalL_SHADE: (*_SHADE_MEMORY, "dyn_pop_size"),
+        m.ES.CMA_ES: ("x_step", "x_mean", "ps", "pc", "sigma", "C"),
+        m.MDE.DevMDE: ("noise",),
+        m.MDE.OriginalMDE: ("noise",),
         m.PSO.P_PSO: ("dyn_delta_list", "v_max"),
         m.PSO.C_PSO: ("dyn_lb", "dyn_ub"),
         m.PSO.CL_PSO: ("flags",),
@@ -71,6 +102,6 @@ EPOCH_STATE = MappingProxyType(
         m.WOA.OriginalWOAmM: ("_stall_count", "_stall_fit"),
         m.WOA.DevWOAmM: ("_stall_count", "_stall_fit"),
         m.DE.JADE: ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f"),
-        m.SHADE.OriginalSHADE: ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f", "k_counter"),
+        m.SHADE.OriginalSHADE: _SHADE_MEMORY,
     }
 )

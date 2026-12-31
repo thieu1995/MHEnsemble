@@ -85,6 +85,28 @@ edge has been processed, then restores the required fitness ordering.
 DS_GWO inherits the empty base evolution method in this release and is
 excluded from stateful registration.
 
+Evolutionary variants
+^^^^^^^^^^^^^^^^^^^^^
+
+``BWOA.OriginalBWOA``, ``DE.SADE``, ``EP.LevyEP``, ``EP.OriginalEP``, ``ES.CMA_ES``,
+``ES.LevyES``, ``ES.OriginalES``, ``ES.Simple_CMA_ES``, ``FEP.OriginalFEP``,
+``FPA.OriginalFPA``, ``GA.BaseGA``, ``GA.EliteMultiGA``, ``GA.EliteSingleGA``,
+``GA.MultiGA``, ``GA.SingleGA``, ``MDE.DevMDE``, ``MDE.OriginalMDE``,
+``SHADE.DevL_SHADE``, ``SHADE.DevSHADE``, ``SHADE.OriginalL_SHADE``.
+
+ES, EP and FEP use fresh native mutation strategies for migrants. EP
+starts a new tournament record. CMA_ES represents the arrival as a
+standardized step relative to the current mean and scale. A subsequent
+native trial at the same location consumes a fresh evaluation. Paths
+and covariance remain local to the recipient.
+
+SHADE retains parameter memories and archives. OriginalL_SHADE shrinks
+its actual population down to four members. Select slots using the live
+population length. DevL_SHADE reduces its internal selection range instead.
+DevSHADE needs at least ten agents for its native sampling interval.
+MDE uses three equally sized groups and requires a compatible population
+size. These tests use twelve agents.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 

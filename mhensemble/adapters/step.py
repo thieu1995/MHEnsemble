@@ -160,7 +160,9 @@ class MealpyStepAdapter:
             or budget.max_time is not None
         ):
             keys = ("pop", "g_best", "g_worst", "generator", "rng", *EPOCH_STATE.get(type(opt), ()))
-            checkpoint = deepcopy({k: getattr(opt, k) for k in keys})
+            # Some native fields are first assigned inside evolve().
+            missing = [key for key in keys if not hasattr(opt, key)]
+            checkpoint = deepcopy({k: getattr(opt, k) for k in keys if k not in missing})
             variable_states = [
                 deepcopy(v.generator.bit_generator.state) for v in opt.problem.bounds
             ]
@@ -169,6 +171,9 @@ class MealpyStepAdapter:
             opt.evolve(self.epoch + 1)
         except BudgetExhausted:
             if checkpoint is not None:
+                for key in missing:
+                    if hasattr(opt, key):
+                        delattr(opt, key)
                 for key, value in checkpoint.items():
                     setattr(opt, key, value)
                 for var, state in zip(opt.problem.bounds, variable_states, strict=True):
@@ -282,6 +287,14 @@ class MealpyStepAdapter:
                     # Enclose a possible new guide before the next bound contraction.
                     opt.dyn_lb = np.minimum(opt.dyn_lb, agent.solution)
                     opt.dyn_ub = np.maximum(opt.dyn_ub, agent.solution)
+            if type(opt) is m.ES.CMA_ES:
+                # The next native trial uses the stored step, not the position.
+                agent.step = np.divide(
+                    agent.solution - opt.x_mean,
+                    opt.sigma,
+                    out=np.zeros_like(opt.x_mean),
+                    where=opt.sigma != 0,
+                )
             if type(opt) is m.ABC.OriginalABC:
                 opt.trials[i] = 0
             opt.pop[i] = agent

@@ -56,6 +56,8 @@ class MealpyAdapter(OptimizerAdapter):
         if not isinstance(optimizer, mealpy.Optimizer):
             raise TypeError("Expected a MEALPY optimizer")
         super().__init__(optimizer.pop_size)
+        if type(optimizer) is mealpy.SHADE.DevSHADE and optimizer.pop_size < 10:
+            raise ValueError("DevSHADE samples p from [2 / pop_size, 0.2] and needs pop_size >= 10")
         self.prototype = optimizer
         self.model = None
         self.best = None
