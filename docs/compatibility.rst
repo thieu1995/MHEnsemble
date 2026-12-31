@@ -172,6 +172,31 @@ positions from different sources. MEALPY copies that data during selection.
 The controller checks both position and fitness before attributing a
 surviving migrant to its source. Harmony search keeps its bandwidth schedule.
 
+Physics-based search
+^^^^^^^^^^^^^^^^^^^^
+
+``ASO.OriginalASO``, ``ArchOA.OriginalArchOA``, ``CDO.OriginalCDO``,
+``CEO.OriginalCEO``, ``EFO.DevEFO``, ``EFO.OriginalEFO``, ``EO.AdaptiveEO``,
+``EO.ModifiedEO``, ``EO.OriginalEO``, ``ESO.OriginalESO``, ``EVO.OriginalEVO``,
+``FDA.OriginalFDA``, ``KLA.OriginalKLA``, ``KOA.OriginalKOA``, ``LSO.DevLSO``,
+``LSO.OriginalLSO``, ``MSO.OriginalMSO``, ``MVO.DevMVO``, ``MVO.OriginalMVO``,
+``NRO.OriginalNRO``, ``RIME.OriginalRIME``, ``SA.GaussianSA``, ``SA.OriginalSA``,
+``SA.SwarmSA``, ``SOO.OriginalSOO``, ``SRA.OriginalSRA``, ``TWO.EnhancedTWO``,
+``TWO.LevyTWO``, ``TWO.OppoTWO``, ``TWO.OriginalTWO``, ``WDO.OriginalWDO``.
+
+ASO and ArchOA use native agent construction for all additional fields.
+KOA samples orbital parameters and zeros the new velocity. WDO draws a
+velocity from its initial distribution. TWO recomputes weights over the
+live population. With P initial members, OppoTWO evaluates another
+floor(P/2) positions and EnhancedTWO another P.
+
+OriginalSA and GaussianSA keep only two slots after the first epoch.
+The second slot sets the current chain state. A better guide in the
+first slot can also redirect the chain without resetting cooling.
+SwarmSA retains its full population. OriginalEFO and the two single-chain
+annealers perform only one trial per epoch. Epoch limits therefore matter
+even when the evaluation cap is high.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 

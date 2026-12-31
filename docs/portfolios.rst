@@ -56,3 +56,11 @@ Exchange points with a hill climber whose live neighborhood is smaller than its 
 
 .. literalinclude:: ../examples/31_math_and_harmony.py
    :language: python
+
+Physics-based search
+--------------------
+
+Use a ring to exchange candidates between a single chain and three populations.
+
+.. literalinclude:: ../examples/32_physics_based.py
+   :language: python

@@ -11,3 +11,4 @@
 - Support 29 biological and ecosystem optimizers with colony-specific initialization and rollback tests.
 - Add 26 human-based optimizers with DRA community updates, WarSO resets and cultural selection validation.
 - Add 17 mathematical and harmony optimizers and distinguish migrants with identical positions from different sources.
+- Support 31 physics-based optimizers, including cooling chains, orbital state and weighted opposition searches.

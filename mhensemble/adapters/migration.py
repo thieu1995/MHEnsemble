@@ -51,4 +51,16 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     if type(opt) is m.DRA.OriginalDRA:
         # Keep community membership and reelect its representative.
         opt.update_missionaries()
+    if type(opt) is m.WDO.OriginalWDO:
+        opt.dyn_list_velocity[i] = opt.max_v * opt.generator.uniform(opt.problem.lb, opt.problem.ub)
+    if type(opt) is m.KOA.OriginalKOA:
+        opt.orbital[i] = opt.generator.random()
+        opt.period[i] = abs(opt.generator.standard_normal())
+        opt.velocities[i] = 0
+    if type(opt) in (m.SA.OriginalSA, m.SA.GaussianSA):
+        # Slot zero records the historical guide, slot one drives the chain.
+        if i == 1 or opt.compare_target(agent.target, opt.agent_current.target, opt.problem.minmax):
+            opt.agent_current = agent
+    if type(opt) in (m.TWO.OriginalTWO, m.TWO.LevyTWO, m.TWO.OppoTWO, m.TWO.EnhancedTWO):
+        opt.update_weight__(opt.pop)
     return agent

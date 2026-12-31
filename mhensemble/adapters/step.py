@@ -73,8 +73,13 @@ class MealpyStepAdapter:
     @property
     def initialization_cost(self) -> int:
         """Nominal calls to create a fresh population including opposition trials."""
-        factor = 2 if type(self.adapter.prototype) is m.GWO.OGWO else 1
-        return factor * self.adapter.pop_size
+        cls = type(self.adapter.prototype)
+        size = self.adapter.pop_size
+        if cls in (m.GWO.OGWO, m.TWO.EnhancedTWO):
+            return 2 * size
+        if cls is m.TWO.OppoTWO:
+            return size + size // 2
+        return size
 
     @contextmanager
     def migration_batch(self):

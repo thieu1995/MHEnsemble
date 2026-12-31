@@ -196,7 +196,12 @@ def test_verified_black_box(cls, problem):
     original = x.copy()
     p = adapter.solve(problem, max_evaluations=4000, seed=24, starting_solutions=x)
     assert p.fitness == 0 and np.array_equal(x, original)
-    final_size = {m.SHADE.OriginalL_SHADE: 4, m.HC.OriginalHC: 50}.get(cls, 12)
+    final_size = {
+        m.SHADE.OriginalL_SHADE: 4,
+        m.HC.OriginalHC: 50,
+        m.SA.OriginalSA: 2,
+        m.SA.GaussianSA: 2,
+    }.get(cls, 12)
     assert len(adapter.population) == final_size and len(adapter.history.list_global_best_fit) == 3
     assert all(xx @ xx == pytest.approx(y) for xx, y in adapter.population)
     assert adapter.nfe == len(problem["obj_func"].calls)
@@ -243,7 +248,7 @@ def test_cross_context_reevaluation(problem, models):
 
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_threaded_restart_compatibility(cls, problem):
-    base = registered_model(cls, 20)
+    base = registered_model(cls, 40)
     independent = mh.IndependentEnsemble([base, base], n_jobs=2, seed=23, max_evaluations=90)
     result = independent.solve(problem)
     verify(result, problem, 90)

@@ -29,7 +29,18 @@ def test_native_equivalence(cls, problem, direction):
     for a, b in zip(native.pop, identity.pop, strict=True):
         np.testing.assert_array_equal(a.solution, b.solution)
         assert a.target.fitness == b.target.fitness
-        for key in ("velocity", "strategy", "win", "step", "damage"):
+        for key in (
+            "velocity",
+            "strategy",
+            "win",
+            "step",
+            "damage",
+            "mass",
+            "den",
+            "vol",
+            "acc",
+            "weight",
+        ):
             if hasattr(a, key):
                 np.testing.assert_array_equal(getattr(a, key), getattr(b, key))
         if hasattr(a, "local_solution"):
@@ -44,6 +55,14 @@ def test_native_equivalence(cls, problem, direction):
         "weights",
         "dyn_beta",
         "trials",
+        "dyn_list_velocity",
+        "velocities",
+        "orbital",
+        "period",
+        "RI",
+        "dyn_t",
+        "dyn_sigma",
+        "temp_current",
         "means",
         "stdevs",
         "dyn_fw",
