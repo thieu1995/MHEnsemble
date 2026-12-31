@@ -1,0 +1,44 @@
+from threading import Lock
+
+import numpy as np
+import pytest
+from mealpy import DE, PSO, FloatVar
+
+
+class Counter:
+    def __init__(self, fn=lambda x: x @ x):
+        self.fn = fn
+        self.calls = []
+        self.lock = Lock()
+
+    def __call__(self, x):
+        y = self.fn(x)
+        with self.lock:
+            self.calls.append((x.copy(), y))
+        return y
+
+
+@pytest.fixture
+def problem():
+    return dict(
+        bounds=FloatVar(lb=(-5.0,) * 4, ub=(5.0,) * 4),
+        obj_func=Counter(),
+        log_to=None,
+        minmax="min",
+    )
+
+
+@pytest.fixture
+def models():
+    return [PSO.OriginalPSO(20, 10), DE.OriginalDE(20, 12)]
+
+
+def verify(result, problem, limit):
+    calls = problem["obj_func"].calls
+    assert 0 < result.nfe == len(calls) == sum(result.optimizer_evaluations.values()) <= limit
+    op = min if problem["minmax"] == "min" else max
+    assert result.fitness == op(y for _, y in calls)
+    assert any(np.array_equal(x, result.solution) and y == result.fitness for x, y in calls)
+    assert result.solution.shape == (4,) and np.all(np.abs(result.solution) <= 5)
+    assert result.archive[0].fitness == result.fitness
+    assert result.convergence[-1] == result.fitness

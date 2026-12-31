@@ -1,0 +1,80 @@
+# MHEnsemble
+
+**MHEnsemble: A Unified Python Framework for Ensemble, Cooperative, and Hybrid Metaheuristic Optimization**
+
+MHEnsemble coordinates single-objective searches with [MEALPY](https://pypi.org/project/mealpy/3.2.0/). Use a portfolio when a single optimizer is hard to choose, transfer promising solutions between stages, or test whether cooperation is worth its cost. Every strategy shares one objective-call budget and keeps the best completed evaluation.
+
+## Installation
+
+For this local 0.1.0 release candidate, use Python 3.10 or newer and install from the repository root.
+
+```sh
+python -m pip install .
+python -m pip install '.[dev]'
+```
+
+After publication the package name for pip is `mhensemble` (`pip install mhensemble`). Extras include `visualization`, `ml`, `benchmark`, `docs`, `all` and `dev`. MEALPY 3.2.0 is pinned because stepping depends on its lifecycle. See [compatibility](docs/compatibility.rst) for tested versions and limitations.
+
+## Quick start
+
+```python
+import numpy as np
+from mealpy import DE, PSO, FloatVar
+from mhensemble import CooperativeEnsemble
+
+problem = dict(
+    bounds=FloatVar(lb=(-5.0,) * 5, ub=(5.0,) * 5),
+    minmax="min",
+    obj_func=lambda x: np.sum(x**2),
+    log_to=None,
+)
+model = CooperativeEnsemble(
+    optimizers=[PSO.OriginalPSO(epoch=100, pop_size=12), DE.OriginalDE(epoch=100, pop_size=14)],
+    topology="ring",
+    migration_interval=2,
+    migration_size=2,
+    max_evaluations=500,
+    seed=42,
+)
+result = model.solve(problem)
+print(result.summary(), result.solution, result.optimizer_evaluations)
+```
+
+Set `minmax="max"` for maximization. Each solve creates fresh optimizers and independent seeded streams. Pass a sequence, a name-to-instance mapping, zero-argument factories or dictionaries with `name`, `optimizer` and `params`. [Examples](examples/) include a [custom backend](examples/13_custom_optimizer.py), [learned selection](examples/12_learned_ensemble.py), [engineering design](examples/20_engineering_optimization.py) and [twelve plots](examples/18_visualization.py).
+
+## Choosing a strategy
+
+| Class | Coordination | Black-box mode | Stateful mode |
+|---|---|---|---|
+| IndependentEnsemble | Multi-start or mixed search, optional threads | black_box | — |
+| WeightedEnsemble | Evaluate a combination of incumbents | black_box | — |
+| SequentialEnsemble | Chained starts and stage budgets | black_box | — |
+| StackingEnsemble | Elite, archive, simplex or block refinement | black_box | — |
+| CooperativeEnsemble | Exchange populations or archive elites | restart | stateful |
+| IslandEnsemble | Exchange over a directed or undirected graph | restart | stateful |
+| AdaptiveEnsemble | Reallocate intervals from measured progress | restart | stateful |
+| BanditEnsemble | Select an arm with bounded rewards | restart | stateful |
+| LearnedEnsemble | Select with an offline regressor | restart | stateful |
+
+Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. Registered classes are `PSO.OriginalPSO`, `DE.OriginalDE`, `GWO.OriginalGWO`, `WOA.OriginalWOA`, `GA.OriginalGA`, `ABC.OriginalABC`, `HHO.OriginalHHO`, `SCA.OriginalSCA`, `DE.JADE` and `SHADE.OriginalSHADE`. Other MEALPY optimizers may work through their native solve interface. Restarting transfers positions into a fresh solve and evaluates starts again.
+
+## Measurement and research
+
+Initial populations, probes, refinement, restarted populations and new combinations all consume calls. Stateful exchange reuses an evaluated target within a run unless re-evaluation is requested. Exhaustion can interrupt an epoch. Inspect `result.nfe`, `termination_reason`, `optimizer_contributions`, `history` and `metadata`. Configured epochs or time limits may terminate search before the cap.
+
+[Research notes](docs/research.rst) connect the design to ensemble search, heterogeneous islands, online portfolios and trajectory-based algorithm selection. These coordination policies are MHEnsemble implementations inspired by those ideas. No performance advantage is assumed.
+
+## Local verification
+
+```sh
+python -m pytest --cov=mhensemble --cov-report=term-missing
+python examples/01_quickstart.py
+python -m benchmarks.run --config benchmarks/smoke.json
+python -m sphinx -W -b html docs docs/_build/html
+python -m build
+python -m twine check --strict dist/*
+```
+
+Read the [guide](docs/index.rst), [benchmark protocol](benchmarks/README.md) and [contribution guide](CONTRIBUTING.md). Cite the software version with [CITATION.cff](CITATION.cff) and credit the optimizers and benchmark suites used in your work.
+
+[MIT license](LICENSE) © 2026 Nguyen Van Thieu.

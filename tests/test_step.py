@@ -1,0 +1,81 @@
+import mealpy as m
+import numpy as np
+import pytest
+from conftest import Counter
+
+from mhensemble.adapters import STATEFUL_CLASSES, MealpyStepAdapter, capabilities
+from mhensemble.core import EvaluationBudget, ObjectiveEvaluator
+
+
+@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("direction", ["min", "max"])
+def test_native_equivalence(cls, problem, direction):
+    problem["minmax"] = direction
+    native = cls(5, 12)
+    expected = native.solve(problem, mode="single", seed=32)
+    calls = len(problem["obj_func"].calls)
+    problem["obj_func"] = Counter()
+    step = MealpyStepAdapter(native).initialize(problem, seed=32)
+    identity = step.model
+    assert step.run_steps(2) == 2 and step.run_steps(5) == 3
+    actual = step.finalize()
+    assert step.model is identity and step.is_terminated()
+    assert actual.fitness == expected.target.fitness
+    np.testing.assert_array_equal(actual.solution, expected.solution)
+    assert len(problem["obj_func"].calls) == step.get_nfe() == calls
+    assert native.nfe_counter == identity.nfe_counter
+    assert native.history.list_global_best_fit == identity.history.list_global_best_fit
+    assert native.history.list_diversity == identity.history.list_diversity
+    for a, b in zip(native.pop, identity.pop, strict=True):
+        np.testing.assert_array_equal(a.solution, b.solution)
+        assert a.target.fitness == b.target.fitness
+        if hasattr(a, "velocity"):
+            np.testing.assert_array_equal(a.velocity, b.velocity)
+            np.testing.assert_array_equal(a.local_solution, b.local_solution)
+            assert a.local_target.fitness == b.local_target.fitness
+    for attr in ["trials", "dyn_miu_f", "dyn_miu_cr", "k_counter"]:
+        if hasattr(native, attr):
+            np.testing.assert_array_equal(getattr(native, attr), getattr(identity, attr))
+    assert native.generator.bit_generator.state == identity.generator.bit_generator.state
+    assert native.rng.getstate() == identity.rng.getstate()
+    assert step.finalize().fitness == actual.fitness
+    step.reset()
+    assert not step.get_population() and step.get_nfe() == 0
+
+
+@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+def test_injection(cls, problem):
+    ev = ObjectiveEvaluator(problem, EvaluationBudget(200))
+    step = MealpyStepAdapter(cls(4, 12)).initialize(evaluator=ev, seed=15)
+    step.step()
+    ev.evaluate("sender", np.zeros(4))
+    before = step.get_nfe()
+    assert step.inject_solutions([ev.best], [0]) == 1
+    assert step.get_nfe() == before
+    assert step.get_best().fitness == 0
+    assert step.get_population()[0].source == "sender"
+    agent = step.model.pop[0]
+    if cls is m.PSO.OriginalPSO:
+        assert agent.velocity.shape == (4,) and agent.local_target.fitness == 0
+        np.testing.assert_array_equal(agent.local_solution, np.zeros(4))
+    elif cls is m.ABC.OriginalABC:
+        assert step.model.trials[0] == 0
+    step.inject_solutions([np.ones(4)])
+    assert step.get_nfe() == before + 1
+    assert step.run_steps(3) == 3
+
+
+def test_capability(problem):
+    other = m.PSO.C_PSO(3, 12)
+    assert not capabilities(other).stateful
+    with pytest.raises(ValueError, match="restart"):
+        MealpyStepAdapter(other)
+
+
+def test_partial(problem):
+    adapter = MealpyStepAdapter(m.PSO.OriginalPSO(4, 10))
+    adapter.initialize(problem, seed=10, max_evaluations=13)
+    before = adapter.get_population()
+    assert not adapter.step() and adapter.get_nfe() == 13
+    assert [p.fitness for p in adapter.get_population()] == [p.fitness for p in before]
+    assert adapter.finalize().fitness == min(y for x, y in problem["obj_func"].calls)

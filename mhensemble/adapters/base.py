@@ -1,0 +1,166 @@
+"""Black-box extension boundary for optimizers and explicit factories."""
+
+from abc import ABC, abstractmethod
+from collections.abc import Mapping, Sequence
+from copy import deepcopy
+from typing import Any
+
+import mealpy
+import numpy as np
+
+from ..core.archive import Candidate
+from ..core.budget import BudgetExhausted, integer
+from ..core.evaluator import ObjectiveEvaluator
+from ..core.problem import normalize, repair
+
+
+class OptimizerAdapter(ABC):
+    """Implement search using only the supplied objective for all evaluations.
+
+    The adapter is copied for every run. Optionally retain evaluated
+    (position, fitness) pairs in population for subsequent transfers.
+    """
+
+    pop_size: int
+    population: list[tuple[np.ndarray, float]]
+    parallel_safe = False
+    supports_starts = True
+
+    def __init__(self, pop_size: int):
+        self.pop_size = integer(pop_size, "pop_size")
+        self.population = []
+        self.history = None
+
+    @abstractmethod
+    def search(
+        self, problem: mealpy.Problem, seed: int, starting_solutions: np.ndarray | None
+    ) -> None:
+        """Run a fresh search via problem.obj_func and respect evaluation stops."""
+
+    def points(self, name: str, context: object) -> list[Candidate]:
+        """Extract evaluated candidates for transfer."""
+        return [Candidate(x, float(y), name, context=context) for x, y in self.population]
+
+    def configuration(self) -> dict:
+        """Return non-executable configuration data."""
+        return {"optimizer": type(self).__name__, "pop_size": self.pop_size}
+
+
+class MealpyAdapter(OptimizerAdapter):
+    """Execute a fresh optimizer via MEALPY solve in single mode."""
+
+    parallel_safe = True
+
+    def __init__(self, optimizer: mealpy.Optimizer):
+        if not isinstance(optimizer, mealpy.Optimizer):
+            raise TypeError("Expected a MEALPY optimizer")
+        super().__init__(optimizer.pop_size)
+        self.prototype = optimizer
+        self.model = None
+        self.best = None
+
+    def fresh(self) -> mealpy.Optimizer:
+        """Reconstruct from constructor inputs without copying past histories."""
+        # This 3.2.0 reconstruction method preserves optional kwargs and positional inputs.
+        return self.prototype._new_with_parameters({})
+
+    def configuration(self) -> dict:
+        return dict(
+            optimizer=type(self.prototype).__name__,
+            params={**self.prototype._init_kwargs, **self.prototype.get_parameters()},
+        )
+
+    def prepare_starts(self, problem: mealpy.Problem, starting_solutions, seed: int | None):
+        """Repair PSO positions before MEALPY copies them into personal memory.
+
+        The position and velocity streams are independent in MEALPY 3.2.0.
+        Sampling starts on a local problem leaves the optimizer stream intact.
+        """
+        if type(self.prototype) is not mealpy.PSO.OriginalPSO:
+            return starting_solutions
+        if starting_solutions is None:
+            if not callable(getattr(problem, "repair", None)):
+                return None
+            sampler = normalize(problem)
+            sampler.set_seed(seed)
+            starting_solutions = [sampler.generate_solution() for _ in range(self.pop_size)]
+        return np.array([repair(problem, x) for x in starting_solutions])
+
+    def search(self, problem: mealpy.Problem, seed: int, starting_solutions=None) -> None:
+        """Run the native solver. An interrupted epoch cannot be resumed."""
+        self.best = None
+        m = self.model = self.fresh()
+        starting_solutions = self.prepare_starts(problem, starting_solutions, seed)
+        try:
+            self.best = m.solve(
+                problem, mode="single", seed=seed, starting_solutions=starting_solutions
+            )
+        finally:
+            self.history = m.history
+            self.population = [
+                (a.solution.copy(), float(a.target.fitness))
+                for a in ([] if m.pop is None else m.pop)
+                if a is not None and a.target is not None
+            ]
+
+    def solve(
+        self, problem, *, max_evaluations: int, seed: int = 0, starting_solutions=None
+    ) -> Candidate:
+        """Run a standalone budgeted search and return its best actual observation."""
+        from ..core.budget import EvaluationBudget
+
+        ev = ObjectiveEvaluator(problem, EvaluationBudget(max_evaluations))
+        name = type(self.prototype).__name__
+        try:
+            self.search(ev.bind(name), seed, starting_solutions)
+        except BudgetExhausted:
+            if not ev.best:
+                raise
+        self.nfe = ev.budget.nfe
+        return ev.best
+
+
+def make_adapter(spec: Any) -> OptimizerAdapter:
+    """Resolve classes exclusively via MEALPY's public class registry."""
+    if isinstance(spec, Mapping):
+        key = spec["optimizer"]
+        if isinstance(key, str):
+            cls = mealpy.get_all_optimizers(verbose=False).get(key)
+            if cls is None:
+                raise ValueError(f"Unknown MEALPY optimizer {key!r}")
+            spec = cls(**spec.get("params", {}))
+        else:
+            spec = key
+    if callable(spec) and not isinstance(spec, (mealpy.Optimizer, OptimizerAdapter)):
+        spec = spec()
+    if isinstance(spec, MealpyAdapter):
+        return MealpyAdapter(spec.prototype)
+    if isinstance(spec, OptimizerAdapter):
+        return deepcopy(spec)
+    if isinstance(spec, mealpy.Optimizer):
+        if isinstance(spec, mealpy.DE.JADE) and int(spec.pop_size * spec.pt) < 1:
+            raise ValueError("JADE needs pop_size * pt >= 1")
+        return MealpyAdapter(spec)
+    raise TypeError("Expected a MEALPY optimizer, factory, specification or OptimizerAdapter")
+
+
+def resolve(specs) -> dict[str, OptimizerAdapter]:
+    """Assign stable unique identifiers, preserving explicit names."""
+    if not isinstance(specs, (Mapping, Sequence)) or isinstance(specs, str) or not specs:
+        raise ValueError("Provide a nonempty sequence or mapping of optimizers")
+    out = {}
+    for name, spec in specs.items() if isinstance(specs, Mapping) else ((None, s) for s in specs):
+        if name is None and isinstance(spec, Mapping):
+            name = spec.get("name")
+        adapter = make_adapter(spec)
+        if name is None:
+            base = adapter.configuration()["optimizer"]
+            name = base
+            i = 1
+            while name in out:
+                i += 1
+                name = f"{base}_{i}"
+        if not isinstance(name, str) or not name or name.startswith("@") or name in out:
+            raise ValueError(f"Duplicate or invalid optimizer identifier {name!r}")
+        out[name] = adapter
+    return out

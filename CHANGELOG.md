@@ -1,0 +1,7 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+- Introduced nine single-objective coordination strategies, custom adapters and MEALPY integration.
+- Added call-level accounting, deterministic seed streams, migration, optional supervised selection and plots.
+- Added an experiment runner, examples, native equivalence tests and Sphinx guides.

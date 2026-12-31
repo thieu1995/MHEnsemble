@@ -1,0 +1,101 @@
+Compatibility and FAQ
+=====================
+
+Reference environment
+---------------------
+
+Local verification uses CPython 3.12.13, MEALPY 3.2.0 from PyPI, NumPy
+2.6.0, SciPy 1.18.1, pandas 3.1.2, Matplotlib 3.11.2, scikit-learn 1.10.0,
+OPFUNU 1.2.0 and ENOPPY 1.0.0. The core test environment uses CPython
+3.10.20, MEALPY 3.2.0, NumPy 2.2.6, SciPy 1.15.3, pandas 2.3.3 and
+Matplotlib 3.10.9. Other CI targets are prospective until run.
+MEALPY declares Python >=3.8. MHEnsemble uses Python >=3.10 syntax and APIs.
+
+* Independent, weighted, sequential and stacking use ``black_box`` only.
+* Cooperative, island, adaptive, bandit and learned support ``stateful``
+  (default) and explicit ``restart``.
+* Synchronous island migration and serial coordination only. Outer threads
+  are limited to independent portfolios.
+
+Stateful registry
+-----------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - MEALPY class
+     - Equivalent single-mode steps
+     - Injection handling
+   * - PSO.OriginalPSO
+     - Tested
+     - Fresh velocity and personal best
+   * - DE.OriginalDE
+     - Tested
+     - New evaluated agent
+   * - GWO.OriginalGWO
+     - Tested
+     - New evaluated agent
+   * - WOA.OriginalWOA
+     - Tested
+     - New evaluated agent
+   * - GA.OriginalGA
+     - Tested
+     - New evaluated agent
+   * - ABC.OriginalABC
+     - Tested
+     - Reset trial count
+   * - HHO.OriginalHHO
+     - Tested
+     - New evaluated agent
+   * - SCA.OriginalSCA
+     - Tested
+     - New evaluated agent
+   * - DE.JADE
+     - Tested
+     - Preserve archive and adaptive means
+   * - SHADE.OriginalSHADE
+     - Tested
+     - Preserve archive and parameter memories
+
+Every class listed above was also exercised with native black-box starts,
+population extraction, a restarted island and independent outer threads.
+The equivalence test uses a four-dimensional Sphere, seed 32, 12 agents
+and five epochs for minimization and maximization. Exact classes are
+checked. JADE needs ``pop_size * pt >= 1``. MEALPY emits a version-change
+warning for OriginalSHADE. Unregistered classes may work through solve,
+subject to their own population, start and initialization conventions.
+The reconstruction helper ``_new_with_parameters`` is release-specific.
+Recheck it and the full lifecycle before lifting the dependency pin.
+
+Variable types
+--------------
+
+Independent and sequential position transfers use the native encoding for
+FloatVar, integer, binary, categorical, permutation and mixed bounds when
+the backend supports them. Elite and archive starts use encoded vectors too.
+Cooperation, islands and online policies transfer encoded positions but
+distance metrics assume numeric coordinates. Encoded distances can be
+misleading for categories. Continuous arithmetic, opposition, perturbations,
+weight optimization and blocks require plain FloatVar. Weighted selection
+of an existing best is safe. Custom aggregation on other spaces requires
+explicit repair. Multi-objective targets, non-unit objective weights and
+custom get_target overrides are unsupported.
+
+Frequently asked questions
+--------------------------
+
+**Why can actual calls differ from the cap?** Native searches can finish
+early. An explicit stage or island allocation can leave unused calls.
+Specify enough epochs and inspect actual costs before comparing methods.
+
+**Can a partial epoch resume?** No. The controller terminates an interrupted
+arm, keeps completed observations and exposes its last complete population.
+Never resume the interrupted backend manually.
+
+**Why is there a progress bar with logging disabled?** MEALPY 3.2.0 uses
+tqdm in its native solver. Set ``TQDM_DISABLE=1`` before starting Python
+if desired. MHEnsemble does not change global logging or warning filters.
+
+**Does a fixed seed reproduce runtime?** Only numerical observations are
+candidates for reproducibility. Time, external randomness and thread order
+vary. No automatic objective caching is performed.

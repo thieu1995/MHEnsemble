@@ -1,0 +1,69 @@
+Execution and measurement
+=========================
+
+Evaluation accounting
+---------------------
+
+``EvaluationBudget.claim`` reserves a call under a lock immediately before
+invocation. The objective runs outside the lock. Every invocation counts,
+including failed calls, initialization, optional lazy objective-dimension
+probes, restarted populations, aggregation and refinement. Probes performed
+by the caller on a preconstructed Problem before solve are outside the run.
+There is no general objective cache.
+
+The ledger retains completed points even on an interrupted epoch.
+``max_time`` is checked before a new call. An in-flight objective can
+finish later. If no valid point was observed there is no honest incumbent
+and the run raises an exception. Default ``error_policy="raise"`` propagates
+errors. ``skip`` disables a failing scheduled optimizer and records its error.
+Validation and coordination errors still propagate.
+
+The archive keeps the best observation in each absolute coordinate
+neighborhood defined by ``archive_tolerance``. Select with ``best``,
+``diverse`` (maximin from the best) or ``random``. An evaluated candidate
+has a run-local context token. A new run requires a new evaluation.
+Use ``reevaluate=True`` in stateful cooperation to measure transferred
+points again. The acceptance test uses the sender's observation. A fresh
+observation at the receiver may be worse. In restart mode MEALPY always
+evaluates the new starting positions. Short restarted intervals can spend
+all calls on initialization, so allow enough for subsequent evolution.
+With stochastic objectives the best single sample may be
+optimistic. Report replicated evaluations and uncertainty separately.
+
+Population transfer and migration
+---------------------------------
+
+The native solve path evaluates every start. It truncates a supplied
+transfer pool in order and fills missing rows with new encoded samples.
+Stateful migration keeps the same optimizer instance, including its RNG.
+Select ``best`` for one point, ``top_k`` for up to the migration size,
+``random``, ``tournament`` (up to three contestants), ``diverse`` or
+``fitness_distance`` (maximin distance weighted by inverse rank).
+Replacement supports ``worst``, ``random``, ``most_similar``,
+``only_if_better`` or ``diversity``. The last replaces an inferior neighbor
+or replaces the worst if nearest-neighbor separation increases.
+An optional ``acceptance(migrant, resident)`` can veto a proposed slot.
+Restart acceptance refers to the next starting population. Transfer of
+identical deterministic fitness earns no new incumbent improvement.
+
+Reproducibility and parallel execution
+---------------------------------------
+
+Set an integer ``seed``. NumPy SeedSequence provides separate streams for
+optimizers, topology, migration, transfer and policies. ``metadata`` stores
+entropy, backend seeds, versions, workers, modes and optimizer settings.
+Keep objective randomness independent and explicitly seeded. Record the
+software environment with your data. Repetition assumes deterministic
+callbacks and identical numerical libraries.
+
+Only independent portfolios run with ``n_jobs > 1``. They use outer threads,
+capped by the number of searches and CPUs. Each MEALPY solve uses single
+mode. Set native BLAS thread limits externally when needed. Use a thread-safe
+objective, repair and validation function. Thread completion order affects
+the history, credits and timings. Fixed quotas keep final results reproducible
+for deterministic searches without time limits. Threads cannot accelerate
+every Python objective. Process pools are unsupported. Lambda factories are
+also unsuitable for standard multiprocessing pickling.
+
+.. literalinclude:: ../examples/17_parallel_execution.py
+   :language: python

@@ -1,0 +1,163 @@
+"""Synchronous island and shared-archive cooperation."""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from typing import Any
+
+import numpy as np
+
+from ..core.base import Run, diversity
+from ..core.budget import integer
+from ..migration import replacement_index, select_migrants, topology_matrix
+from .engine import Engine, IterativeEnsemble
+
+
+@dataclass
+class CooperativeEnsemble(IterativeEnsemble):
+    """Exchange solutions from frozen snapshots between synchronous search rounds."""
+
+    topology: Any = "fully_connected"
+    migration_interval: int = 5
+    migration_size: int = 1
+    selection: str | Callable = "top_k"
+    replacement: str | Callable = "only_if_better"
+    sharing: str = "population"
+    acceptance: Callable | None = None
+    directed: bool | None = None
+    edge_probability: float = 0.25
+    stagnation: int | None = None
+    diversity_threshold: float | None = None
+    reevaluate: bool = False
+    island_budgets: Sequence[int] | None = None
+
+    def _migrate(self, engine: Engine, edges: np.ndarray, cycle: int, trigger: str) -> None:
+        r = engine.run
+        ev = r.ev
+        active = engine.active()
+        outgoing = {}
+        for source in r.names:
+            pop = r.population.get(source, [])
+            if not pop or source in r.failed:
+                continue
+            if self.sharing == "global_best":
+                pop = [ev.best] if source == ev.best.source else []
+            elif self.sharing == "archive":
+                pop = [p for p in ev.archive.top() if p.source == source]
+            if pop:
+                outgoing[source] = select_migrants(
+                    pop, self.migration_size, self.selection, ev.sign, r.rng
+                )
+        for j, dest in enumerate(r.names):
+            if dest not in active or not r.population.get(dest):
+                continue
+            current = list(r.population[dest])
+            available = set(range(len(current)))
+            for i in np.flatnonzero(edges[:, j]):
+                source = r.names[i]
+                for point in outgoing.get(source, []):
+                    if not available or r.budget.reason:
+                        break
+                    idx = replacement_index(
+                        current, point, self.replacement, ev.sign, r.rng, available
+                    )
+                    if (
+                        idx is not None
+                        and self.acceptance
+                        and not self.acceptance(point, current[idx])
+                    ):
+                        idx = None
+                    if idx is not None:
+                        if engine.stateful:
+                            step = engine.steps[dest]
+                            if step.is_terminated() or dest in r.failed:
+                                break
+                            if self.reevaluate:
+                                installed = 0
+                                with r.segment(dest, 1, "migration"):
+                                    installed = step.inject_solutions(
+                                        [point], [idx], reevaluate=True
+                                    )
+                            else:
+                                installed = step.inject_solutions([point], [idx])
+                            if not installed:
+                                break
+                            current[idx] = step.get_population()[idx]
+                        else:
+                            current[idx] = replace(
+                                point, provenance=point.provenance + (source, dest)
+                            )
+                        available.remove(idx)
+                        ev.credits[point.source]["accepted_migrants"] += 1
+                    if ev.record:
+                        r.history.migrations.append(
+                            dict(
+                                cycle=cycle,
+                                nfe=r.budget.nfe,
+                                source=source,
+                                destination=dest,
+                                origin=point.source,
+                                accepted=idx is not None,
+                                index=idx,
+                                fitness=point.fitness,
+                                trigger=trigger,
+                                provenance=point.provenance,
+                            )
+                        )
+            r.population[dest] = current
+
+    def _optimize(self, run: Run) -> None:
+        integer(self.migration_size, "migration_size")
+        interval = integer(self.migration_interval, "migration_interval")
+        if self.stagnation is not None:
+            integer(self.stagnation, "stagnation")
+        if self.sharing not in ("population", "global_best", "archive"):
+            raise ValueError("Choose population, global_best or archive sharing")
+        edges = topology_matrix(
+            self.topology,
+            len(run.names),
+            rng=run.topology,
+            directed=self.directed,
+            edge_probability=self.edge_probability,
+        )
+        run.metadata["topology"] = edges
+        limits = None
+        if self.island_budgets is not None:
+            parts = [integer(b, "island budget") for b in self.island_budgets]
+            if len(parts) != len(run.names) or sum(parts) > run.budget.limit:
+                raise ValueError("Island budgets must match optimizer count and fit the global cap")
+            limits = dict(zip(run.names, parts, strict=True))
+        engine = Engine(run, limits)
+        if engine.stateful:
+            for name in engine.active():
+                engine.advance(name, run.adapters[name].pop_size, epochs=0)
+        cycle = stale = 0
+        while active := engine.active():
+            cycle += 1
+            previous = run.ev.best
+            for name in active:
+                size = run.adapters[name].pop_size
+                amount = size if engine.stateful else size * (interval + 1)
+                engine.advance(name, amount, epochs=1)
+            if not engine.active():
+                break
+            stale = stale + 1 if previous and previous.fitness == run.ev.best.fitness else 0
+            trigger = None
+            if self.stagnation is not None and stale >= self.stagnation:
+                trigger = "stagnation"
+            elif self.diversity_threshold is not None and any(
+                diversity(p) <= self.diversity_threshold for p in run.population.values() if p
+            ):
+                trigger = "diversity"
+            elif not engine.stateful or cycle % interval == 0:
+                trigger = "periodic"
+            if trigger:
+                self._migrate(engine, edges, cycle, trigger)
+                stale = 0
+        engine.finish()
+
+
+@dataclass
+class IslandEnsemble(CooperativeEnsemble):
+    """Synchronous islands with a directed ring as the default communication graph."""
+
+    topology: Any = "ring"

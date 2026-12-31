@@ -1,0 +1,383 @@
+"""Estimator API and the isolated execution state of a single solve."""
+
+import logging
+import os
+import platform
+from abc import ABC, abstractmethod
+from contextlib import contextmanager
+from dataclasses import dataclass, fields, replace
+from time import perf_counter
+from typing import Any, ClassVar
+
+import mealpy
+import numpy as np
+
+from .._version import __version__
+from ..adapters.base import OptimizerAdapter, make_adapter, resolve
+from .archive import Candidate
+from .budget import BudgetExhausted, EvaluationBudget, integer
+from .evaluator import ObjectiveEvaluator
+from .problem import normalize, repair
+from .result import EnsembleHistory, EnsembleResult, serializable
+
+logger = logging.getLogger(__name__)
+
+
+def diversity(points: list[Candidate]) -> float:
+    """Mean absolute deviation from the coordinate-wise population median."""
+    x = np.array([p.solution for p in points])
+    return float(np.mean(np.abs(x - np.median(x, axis=0))))
+
+
+class Run:
+    """Own all mutable optimization state. Never reuse across solves."""
+
+    def __init__(self, config: "BaseEnsemble", problem, adapters: dict[str, OptimizerAdapter]):
+        self.config = config
+        self.adapters = adapters
+        self.budget = EvaluationBudget(config.max_evaluations, config.max_time)
+        self.ev = ObjectiveEvaluator(
+            problem,
+            self.budget,
+            archive_size=config.archive_size,
+            save_history=config.save_history,
+            tolerance=config.archive_tolerance,
+        )
+        self.problem = self.ev.problem
+        self.history = self.ev.history
+        self.names = list(adapters)
+        root = np.random.SeedSequence(config.seed)
+        migration, allocation, transfer, topology, base = root.spawn(5)
+        self.rng = np.random.default_rng(migration)
+        self.policy = np.random.default_rng(allocation)
+        self.transfer = np.random.default_rng(transfer)
+        self.topology = np.random.default_rng(topology)
+        self.streams = {
+            k: v
+            for k, v in zip(
+                [*adapters, "@final", "@aggregation"], base.spawn(len(adapters) + 2), strict=True
+            )
+        }
+        self.population: dict[str, list[Candidate]] = {}
+        self.times = {}
+        self.failed = set()
+        self.workers = min(config.n_jobs, os.cpu_count() or 1, len(adapters))
+        self.metadata = dict(
+            python=platform.python_version(),
+            mealpy=mealpy.__version__,
+            mhensemble=__version__,
+            seed=config.seed,
+            entropy=root.entropy,
+            execution_mode=config.execution_mode,
+            workers=self.workers,
+            max_evaluations=config.max_evaluations,
+            max_time=config.max_time,
+            ensemble=type(config).__name__,
+            parameters=serializable(
+                {
+                    k: v
+                    for k, v in config.get_params().items()
+                    if k not in {"optimizers", "base_optimizers", "final_optimizer", "estimator"}
+                }
+            ),
+            optimizers={},
+            errors={},
+            seeds={},
+        )
+        for name, adapter in adapters.items():
+            self.register(name, adapter)
+        self.sampler = normalize(self.problem)
+        self.sampler.set_seed(int(self.transfer.integers(2**32)))
+
+    def register(self, name: str, adapter: OptimizerAdapter | None = None) -> None:
+        self.ev.register(name)
+        self.times[name] = 0.0
+        self.metadata["seeds"][name] = []
+        if adapter:
+            self.metadata["optimizers"][name] = serializable(adapter.configuration())
+
+    def seed(self, name: str) -> int:
+        seed = int(self.streams[name].spawn(1)[0].generate_state(1)[0])
+        self.metadata["seeds"][name].append(seed)
+        return seed
+
+    def count(self, name: str) -> int:
+        return self.budget.counts[name]
+
+    def starts(self, points, size: int) -> np.ndarray | None:
+        """Truncate in supplied order, then complete with independent random samples."""
+        if points is None:
+            return None
+        x = [
+            repair(self.sampler, p.solution if isinstance(p, Candidate) else p, generated=True)
+            for p in list(points)[:size]
+        ]
+        x.extend(self.sampler.generate_solution() for _ in range(size - len(x)))
+        return np.array(x)
+
+    def observe(self, name: str, pop: list[Candidate]) -> None:
+        self.population[name] = pop
+        if pop and self.ev.record:
+            self.history.diversity.append(
+                dict(nfe=self.budget.nfe, source=name, diversity=diversity(pop))
+            )
+            if self.config.save_population:
+                self.history.populations.append(
+                    dict(
+                        nfe=self.budget.nfe,
+                        source=name,
+                        population=np.array([p.solution for p in pop]),
+                    )
+                )
+
+    @contextmanager
+    def segment(self, name: str, requested: int, kind: str):
+        """Time one slice and distinguish local allocation stops from optimizer errors."""
+        before = self.count(name)
+        start = perf_counter()
+        stop = None
+        try:
+            yield
+        except BudgetExhausted as exc:
+            stop = str(exc)
+        except Exception as exc:
+            if self.config.error_policy == "raise":
+                raise
+            self.failed.add(name)
+            self.metadata["errors"][name] = f"{type(exc).__name__}: {exc}"
+            logger.warning("Disabling %s after %s", name, exc)
+            stop = "error"
+        finally:
+            self.times[name] += perf_counter() - start
+            if self.ev.record:
+                self.history.allocations.append(
+                    dict(
+                        source=name,
+                        nfe=self.budget.nfe,
+                        requested=requested,
+                        used=self.count(name) - before,
+                        kind=kind,
+                        stop=stop,
+                    )
+                )
+
+    def search(
+        self, name: str, amount: int, points=None, *, adapter=None, space=None, transform=None
+    ):
+        """Run one black-box stage under an absolute call ceiling."""
+        if amount <= 0 or self.budget.reason or name in self.failed:
+            return
+        backend = make_adapter(adapter or self.adapters[name])
+        if points is not None and not backend.supports_starts:
+            raise ValueError(f"{name} cannot accept starting solutions")
+        starts = self.starts(points, backend.pop_size)
+        transfers = {}
+        if starts is not None and self.config.execution_mode == "restart":
+            for row, point in zip(starts, points, strict=False):
+                if isinstance(point, Candidate) and point.provenance:
+                    transfers[row.tobytes()] = point.provenance
+        problem = self.ev.bind(
+            name,
+            self.count(name) + amount,
+            space=space,
+            transform=transform,
+            save_population=self.config.save_population,
+            transfers=transfers,
+        )
+        with self.segment(name, amount, "solve"):
+            backend.search(problem, self.seed(name), starts)
+        if name in self.failed:
+            return
+        pop = backend.points(name, self.ev.context)
+        if transform is not None:
+            pop = [
+                replace(p, solution=repair(self.problem, transform(p.solution), generated=True))
+                for p in pop
+            ]
+        if not pop and name in self.ev.bests:
+            pop = [self.ev.bests[name]]
+        self.observe(name, pop)
+        if backend.history is not None and self.ev.record:
+            self.metadata.setdefault("native_convergence", {}).setdefault(name, []).append(
+                list(backend.history.list_global_best_fit)
+            )
+
+    def result(self) -> EnsembleResult:
+        if self.ev.best is None:
+            raise RuntimeError("No valid objective observation before termination")
+        b = self.ev.best
+        credits = {}
+        for k, c in self.ev.credits.items():
+            n = self.count(k)
+            credits[k] = dict(
+                c,
+                improvement_per_evaluation=c["improvement"] / max(1, n),
+                allocation_percent=100 * n / self.budget.nfe,
+            )
+        reason = self.budget.reason
+        if reason is None:
+            if "early_stopping" in self.metadata:
+                reason = "early_stopping"
+            elif self.failed:
+                reason = "optimizer_error"
+            else:
+                reason = "optimizers_finished"
+        return EnsembleResult(
+            b.solution.copy(),
+            b.fitness,
+            self.problem.minmax,
+            self.budget.nfe,
+            self.budget.elapsed,
+            reason,
+            self.ev.bests,
+            credits,
+            self.budget.counts,
+            self.times,
+            self.history,
+            self.ev.archive.top(),
+            self.config.seed,
+            self.metadata,
+        )
+
+
+@dataclass(kw_only=True)
+class BaseEnsemble(ABC):
+    """Common estimator interface. Every solve constructs fresh run state.
+
+    Parameters
+    ----------
+    max_evaluations : int
+        Global cap on objective invocations across all stages.
+    max_time : float, optional
+        Wall-clock limit in seconds checked before each evaluation.
+    seed : int, optional
+        Root entropy for independent random streams.
+    n_jobs : int
+        Outer threads for independent portfolios. Other strategies require one.
+    verbose : bool
+        Emit the final summary via the Python logger.
+    save_history : bool
+        Record objective, selection and coordination events.
+    save_population : bool
+        Retain population snapshots at recorded coordination boundaries.
+    archive_size : int
+        Maximum number of elite observations retained.
+    archive_tolerance : float
+        Absolute per-coordinate tolerance for duplicate detection.
+    execution_mode : str
+        Use the mode supported by the strategy and its adapters.
+    error_policy : str
+        Propagate failures with "raise" or disable a failed search with "skip".
+    """
+
+    max_evaluations: int = 10000
+    max_time: float | None = None
+    seed: int | None = None
+    n_jobs: int = 1
+    verbose: bool = False
+    save_history: bool = True
+    save_population: bool = False
+    archive_size: int = 50
+    archive_tolerance: float = 1e-10
+    execution_mode: str = "black_box"
+    error_policy: str = "raise"
+    modes: ClassVar[tuple] = ("black_box",)
+    parallel: ClassVar[bool] = False
+    result_: ClassVar[EnsembleResult | None] = None
+
+    def validate_parameters(self) -> None:
+        """Check common parameters and execution compatibility."""
+        integer(self.max_evaluations, "max_evaluations")
+        integer(self.n_jobs, "n_jobs")
+        integer(self.archive_size, "archive_size")
+        if self.max_time is not None and (not np.isfinite(self.max_time) or self.max_time <= 0):
+            raise ValueError("max_time must be finite and positive")
+        if not np.isfinite(self.archive_tolerance) or self.archive_tolerance < 0:
+            raise ValueError("archive_tolerance must be finite and nonnegative")
+        if self.seed is not None:
+            integer(self.seed, "seed", 0)
+        if self.error_policy not in ("raise", "skip"):
+            raise ValueError("error_policy must be raise or skip")
+        if self.execution_mode not in self.modes:
+            raise ValueError(f"{type(self).__name__} supports execution_mode in {self.modes}")
+        if self.n_jobs != 1 and not self.parallel:
+            raise ValueError("Only IndependentEnsemble supports multiple workers")
+
+    def get_params(self) -> dict:
+        """Return constructor parameters without fitted state."""
+        return {f.name: getattr(self, f.name) for f in fields(self) if f.init}
+
+    def set_params(self, **params) -> "BaseEnsemble":
+        """Validate updates before committing them and resetting results."""
+        unknown = set(params) - self.get_params().keys()
+        if unknown:
+            raise ValueError(f"Unknown parameters {unknown}")
+        replace(self, **params).validate_parameters()
+        for key, value in params.items():
+            setattr(self, key, value)
+        self.reset()
+        return self
+
+    def reset(self) -> None:
+        """Forget the previous result without altering optimizer specifications."""
+        self.result_ = None
+
+    def solve(self, problem: dict | mealpy.Problem) -> EnsembleResult:
+        """Optimize one scalar objective from fresh independent streams.
+
+        Parameters
+        ----------
+        problem : dict or mealpy.Problem
+            An encoded search space, direction and scalar objective.
+
+        Returns
+        -------
+        EnsembleResult
+            The best completed observation, measured costs and diagnostics.
+
+        Raises
+        ------
+        RuntimeError
+            If the run terminates without any valid observation.
+        """
+        self.reset()
+        self.validate_parameters()
+        run = Run(self, problem, resolve(self.optimizers))
+        self._optimize(run)
+        self.result_ = run.result()
+        if self.verbose:
+            logger.info(self.result_.summary())
+        return self.result_
+
+    @abstractmethod
+    def _optimize(self, run: Run) -> None:
+        """Coordinate optimization within one run."""
+
+    def get_best(self) -> EnsembleResult:
+        """Return the last run including its incumbent."""
+        if self.result_ is None:
+            raise RuntimeError("Call solve first")
+        return self.result_
+
+    def get_history(self) -> EnsembleHistory:
+        """Return the last event log."""
+        return self.get_best().history
+
+    def get_statistics(self) -> dict:
+        """Return per-source contributions."""
+        return self.get_best().optimizer_contributions
+
+    def export_results(self, path) -> None:
+        """Save the last run."""
+        self.get_best().save(path)
+
+    def plot_convergence(self, **kwargs):
+        """Visualize the last run."""
+        return self.get_best().plot_convergence(**kwargs)
+
+
+@dataclass
+class Portfolio(BaseEnsemble):
+    """Ensemble taking a sequence or a name-to-optimizer mapping."""
+
+    optimizers: Any

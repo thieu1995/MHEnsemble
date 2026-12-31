@@ -1,0 +1,282 @@
+"""Version-specific control of the unmodified MEALPY 3.2.0 lifecycle."""
+
+from copy import deepcopy
+from dataclasses import dataclass, replace
+from time import perf_counter
+
+import mealpy as m
+import numpy as np
+from mealpy.utils.target import Target
+
+from ..core.archive import Candidate
+from ..core.budget import BudgetExhausted, EvaluationBudget, integer
+from ..core.evaluator import ObjectiveEvaluator
+from .base import MealpyAdapter, make_adapter
+
+
+@dataclass(frozen=True)
+class Capabilities:
+    """Declared backend features. Parallel means independent outer threads."""
+
+    black_box: bool = True
+    stateful: bool = False
+    extraction: bool = True
+    injection: bool = False
+    restart_transfer: bool = True
+    state_preserving_migration: bool = False
+    parallel: bool = True
+
+
+# Exact classes only. Subclasses may introduce additional per-agent state.
+STATEFUL_CLASSES = (
+    m.PSO.OriginalPSO,
+    m.DE.OriginalDE,
+    m.GWO.OriginalGWO,
+    m.WOA.OriginalWOA,
+    m.GA.OriginalGA,
+    m.ABC.OriginalABC,
+    m.HHO.OriginalHHO,
+    m.SCA.OriginalSCA,
+    m.DE.JADE,
+    m.SHADE.OriginalSHADE,
+)
+
+
+def capabilities(optimizer) -> Capabilities:
+    """Inspect an optimizer without running it."""
+    adapter = make_adapter(optimizer)
+    step = isinstance(adapter, MealpyAdapter) and type(adapter.prototype) in STATEFUL_CLASSES
+    return Capabilities(
+        stateful=step,
+        injection=step,
+        state_preserving_migration=step,
+        restart_transfer=adapter.supports_starts,
+        parallel=adapter.parallel_safe,
+    )
+
+
+class MealpyStepAdapter:
+    """Hold one initialized optimizer until termination or reset.
+
+    A budget interrupt ends the adapter. It exposes the last complete population
+    and the evaluator retains any better observation from the unfinished epoch.
+    """
+
+    def __init__(self, optimizer):
+        self.adapter = make_adapter(optimizer)
+        if not capabilities(self.adapter).stateful:
+            raise ValueError(
+                "Unregistered stateful optimizer. Choose execution_mode='restart' "
+                "explicitly or use a registered MEALPY class"
+            )
+        self.reset()
+
+    def reset(self) -> None:
+        """Release all run-specific state."""
+        self.model = None
+        self.evaluator = None
+        self.epoch = 0
+        self.finished = False
+        self._finalized = False
+        self.interrupted = False
+        self._origin = {}
+
+    def initialize(
+        self,
+        problem=None,
+        *,
+        seed: int | None = None,
+        starting_solutions=None,
+        max_evaluations: int | None = None,
+        evaluator: ObjectiveEvaluator | None = None,
+        name: str | None = None,
+        ceiling: int | None = None,
+        save_population: bool = False,
+    ):
+        """Initialize a new population with an optional shared objective ledger."""
+        self.reset()
+        if evaluator is None:
+            limit = max_evaluations if max_evaluations is not None else 2**63 - 1
+            evaluator = ObjectiveEvaluator(problem, EvaluationBudget(limit))
+        self.evaluator = evaluator
+        opt = self.model = self.adapter.fresh()
+        self.name = name or type(opt).__name__
+        self.ceiling = ceiling
+        backend = evaluator.bind(self.name, ceiling, save_population=save_population)
+        opt.check_problem(backend, seed)
+        opt.check_mode_and_workers("single", None)
+        opt.check_termination("start", None, None)
+        opt.initialize_variables()
+        try:
+            opt.before_initialization(
+                self.adapter.prepare_starts(backend, starting_solutions, seed)
+            )
+            opt.initialization()
+            opt.after_initialization()
+            opt.before_main_loop()
+        except BudgetExhausted:
+            self.interrupted = True
+            opt.nfe_counter = self.get_nfe()
+            opt.pop = []
+        return self
+
+    def is_terminated(self) -> bool:
+        """Check epoch, time and evaluation limits."""
+        return (
+            self.model is None
+            or self.finished
+            or self.interrupted
+            or self.epoch >= self.model.epoch
+            or bool(self.evaluator.budget.reason)
+            or (self.ceiling is not None and self.get_nfe() >= self.ceiling)
+        )
+
+    def step(self) -> bool:
+        """Complete at most one native epoch. Return whether it completed."""
+        if self.is_terminated():
+            return False
+        opt = self.model
+        budget = self.evaluator.budget
+        available = min(
+            budget.remaining,
+            self.ceiling - self.get_nfe() if self.ceiling is not None else budget.remaining,
+        )
+        # ABC can generate scouts and HHO can evaluate two additional dives.
+        checkpoint = None
+        if available < 3 * opt.pop_size or budget.max_time is not None:
+            # Keep only mutable search state. Histories, objectives and logs can be large.
+            keys = (
+                "pop",
+                "g_best",
+                "g_worst",
+                "trials",
+                "dyn_pop_archive",
+                "dyn_miu_cr",
+                "dyn_miu_f",
+                "k_counter",
+                "generator",
+                "rng",
+            )
+            checkpoint = deepcopy({k: getattr(opt, k) for k in keys if hasattr(opt, k)})
+        start = perf_counter()
+        try:
+            opt.evolve(self.epoch + 1)
+        except BudgetExhausted:
+            if checkpoint is not None:
+                for key, value in checkpoint.items():
+                    setattr(opt, key, value)
+            opt.nfe_counter = self.get_nfe()
+            self.interrupted = True
+            return False
+        self.epoch += 1
+        ordered, opt.g_best = opt.update_global_best_agent(opt.pop)
+        if opt.sort_flag:
+            opt.pop = ordered
+        opt.track_optimize_step(opt.pop, self.epoch, perf_counter() - start)
+        self.finished = bool(opt.check_termination("end", None, self.epoch))
+        if self._origin:
+            retained = {self._key(a) for a in [*opt.pop, opt.g_best]}
+            self._origin = {k: v for k, v in self._origin.items() if k in retained}
+        return True
+
+    def run_steps(self, n: int) -> int:
+        """Run up to n epochs without reinitializing the optimizer."""
+        before = self.epoch
+        for _ in range(integer(n, "n", 0)):
+            if not self.step():
+                break
+        return self.epoch - before
+
+    def get_nfe(self) -> int:
+        """Number of actual objective calls from this optimizer."""
+        return 0 if self.model is None else self.evaluator.budget.counts[self.name]
+
+    def get_best(self) -> Candidate | None:
+        """Return the best native incumbent, including partial-epoch observations."""
+        if self.model is None:
+            return None
+        observed = self.evaluator.bests.get(self.name)
+        a = self.model.g_best
+        if a is None:
+            return observed
+        if (
+            self.interrupted
+            and observed
+            and self.evaluator.sign * observed.fitness < self.evaluator.sign * a.target.fitness
+        ):
+            return observed
+        return self._point(a)
+
+    @staticmethod
+    def _key(a) -> tuple:
+        # MEALPY may copy an agent with a new ID during selection.
+        return np.asarray(a.solution, dtype=float).tobytes(), float(a.target.fitness)
+
+    def _point(self, a) -> Candidate:
+        known = self._origin.get(self._key(a)) if self._origin else None
+        if known is not None:
+            return known
+        return Candidate(
+            a.solution, float(a.target.fitness), self.name, context=self.evaluator.context
+        )
+
+    def get_population(self) -> list[Candidate]:
+        """Return an isolated snapshot of the last complete generation."""
+        if self.model is None:
+            return []
+        return [self._point(a) for a in self.model.pop]
+
+    def inject_solutions(self, solutions, indices=None, *, reevaluate: bool = False) -> int:
+        """Install evaluated migrants or evaluate new positions before installation.
+
+        Raw vectors always incur objective calls. A Candidate can reuse its
+        fitness only if it belongs to this evaluator's context.
+        """
+        if self.is_terminated():
+            raise RuntimeError("Injection requires a live stateful optimizer")
+        opt = self.model
+        ev = self.evaluator
+        if indices is None:
+            indices = np.argsort([-ev.sign * a.target.fitness for a in opt.pop])[: len(solutions)]
+        if (
+            len(indices) != len(solutions)
+            or len(set(indices)) != len(indices)
+            or any(i < 0 or i >= len(opt.pop) for i in indices)
+        ):
+            raise ValueError("Use distinct valid population indices for each migrant")
+        installed = 0
+        for i, p in zip(indices, solutions, strict=True):
+            if not isinstance(p, Candidate) or reevaluate or not p.evaluated_for(ev.context):
+                x = p.solution if isinstance(p, Candidate) else p
+                path = p.provenance + (p.source,) if isinstance(p, Candidate) else ()
+                try:
+                    ev.evaluate(self.name, x, self.ceiling, generated=True, provenance=path)
+                except BudgetExhausted:
+                    break
+                p = ev.last[self.name]
+                opt.nfe_counter += 1
+            agent = opt.generate_empty_agent(p.solution.copy())
+            agent.target = Target(p.fitness)
+            if type(opt) is m.PSO.OriginalPSO:
+                agent.local_target = agent.target.copy()
+            if type(opt) is m.ABC.OriginalABC:
+                opt.trials[i] = 0
+            opt.pop[i] = agent
+            self._origin[self._key(agent)] = replace(p, provenance=p.provenance + (self.name,))
+            installed += 1
+        if installed:
+            ordered, opt.g_best = opt.update_global_best_agent(opt.pop, save=False)
+            opt.g_worst = opt.history.list_global_worst[-1].copy()
+            if opt.sort_flag:
+                opt.pop = ordered
+        return installed
+
+    def finalize(self) -> Candidate | None:
+        """Finalize native history once, including runs with no completed epochs."""
+        if self.model is None:
+            return None
+        if self.epoch and not getattr(self, "_finalized", False):
+            self.model.track_optimize_process()
+        self._finalized = True
+        self.finished = True
+        return self.get_best()
