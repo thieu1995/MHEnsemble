@@ -78,7 +78,44 @@ EVOLUTIONARY_VARIANTS = (
     m.SHADE.OriginalL_SHADE,
 )
 
-STATEFUL_CLASSES = (*EVOLUTIONARY_VARIANTS, *BOUNDED_CLASSES, *WOLF_AND_WHALE_VARIANTS)
+BIO_AND_ECOSYSTEM = (
+    m.AAA.OriginalAAA,
+    m.AEO.AugmentedAEO,
+    m.AEO.EnhancedAEO,
+    m.AEO.ImprovedAEO,
+    m.AEO.ModifiedAEO,
+    m.AEO.OriginalAEO,
+    m.AOO.OriginalAOO,
+    m.APO.OriginalAPO,
+    m.BBO.DevBBO,
+    m.BBO.OriginalBBO,
+    m.BBOA.OriginalBBOA,
+    m.BMO.OriginalBMO,
+    m.EAO.OriginalEAO,
+    m.EOA.OriginalEOA,
+    m.IWO.OriginalIWO,
+    m.SBO.DevSBO,
+    m.SBO.OriginalSBO,
+    m.SBOA.OriginalSBOA,
+    m.SMA.DevSMA,
+    m.SMA.OriginalSMA,
+    m.SOA.DevSOA,
+    m.SOA.OriginalSOA,
+    m.SOS.OriginalSOS,
+    m.StarfishOA.OriginalStarfishOA,
+    m.TSA.OriginalTSA,
+    m.TSeedA.OriginalTSeedA,
+    m.VCS.DevVCS,
+    m.VCS.OriginalVCS,
+    m.WHO.OriginalWHO,
+)
+
+STATEFUL_CLASSES = (
+    *BIO_AND_ECOSYSTEM,
+    *EVOLUTIONARY_VARIANTS,
+    *BOUNDED_CLASSES,
+    *WOLF_AND_WHALE_VARIANTS,
+)
 
 
 # Additional fields that may change before a budget stop inside evolve().
@@ -92,6 +129,12 @@ EPOCH_STATE = MappingProxyType(
         m.ES.CMA_ES: ("x_step", "x_mean", "ps", "pc", "sigma", "C"),
         m.MDE.DevMDE: ("noise",),
         m.MDE.OriginalMDE: ("noise",),
+        m.AAA.OriginalAAA: ("starvation", "alg_size_matrix"),
+        m.SMA.DevSMA: ("weights",),
+        m.SMA.OriginalSMA: ("weights",),
+        m.EOA.OriginalEOA: ("dyn_beta",),
+        m.SBO.DevSBO: ("sigma",),
+        m.SBO.OriginalSBO: ("sigma",),
         m.PSO.P_PSO: ("dyn_delta_list", "v_max"),
         m.PSO.C_PSO: ("dyn_lb", "dyn_ub"),
         m.PSO.CL_PSO: ("flags",),

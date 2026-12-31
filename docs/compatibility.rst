@@ -107,6 +107,29 @@ DevSHADE needs at least ten agents for its native sampling interval.
 MDE uses three equally sized groups and requires a compatible population
 size. These tests use twelve agents.
 
+Biological and ecosystem optimizers
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``AAA.OriginalAAA``, ``AEO.AugmentedAEO``, ``AEO.EnhancedAEO``, ``AEO.ImprovedAEO``,
+``AEO.ModifiedAEO``, ``AEO.OriginalAEO``, ``AOO.OriginalAOO``, ``APO.OriginalAPO``,
+``BBO.DevBBO``, ``BBO.OriginalBBO``, ``BBOA.OriginalBBOA``, ``BMO.OriginalBMO``,
+``EAO.OriginalEAO``, ``EOA.OriginalEOA``, ``IWO.OriginalIWO``, ``SBO.DevSBO``,
+``SBO.OriginalSBO``, ``SBOA.OriginalSBOA``, ``SMA.DevSMA``, ``SMA.OriginalSMA``,
+``SOA.DevSOA``, ``SOA.OriginalSOA``, ``SOS.OriginalSOS``,
+``StarfishOA.OriginalStarfishOA``, ``TSA.OriginalTSA``, ``TSeedA.OriginalTSeedA``,
+``VCS.DevVCS``, ``VCS.OriginalVCS``, ``WHO.OriginalWHO``.
+
+OriginalAAA starts each new colony with zero starvation and its native
+initial greatness at the time of arrival. Other colonies retain their
+sizes. Slime mould weights are recomputed by MEALPY at each epoch.
+SBO computes its mutation width during evolution. Incomplete epochs
+restore these fields to their prior values, including an absent width.
+
+The short IWO runs use ``seed_max=5`` to fit twelve members. Methods such
+as WHO and AAA can spend many evaluations per generation. Inspect actual
+call counts when setting exchange intervals. TSA uses NumPy's deprecated
+``fix`` on NumPy 2.6 and can emit a warning.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 

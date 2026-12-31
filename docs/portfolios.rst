@@ -32,3 +32,11 @@ Compare per-island spending as one population shrinks and two retain their size.
 
 .. literalinclude:: ../examples/28_evolutionary_islands.py
    :language: python
+
+Biological and ecosystem optimizers
+-----------------------------------
+
+Inspect call counts for four populations of the same nominal size.
+
+.. literalinclude:: ../examples/29_ecosystems.py
+   :language: python

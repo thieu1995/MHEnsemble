@@ -8,3 +8,4 @@
 - Added seven PSO variants with explicit migration handling for phase, learning flags, personal memory and contracted bounds.
 - Added twelve grey wolf variants and four whale variants, including opposition initialization and stable slot selection in sorted populations.
 - Add stateful migration for 20 evolutionary variants, including CMA_ES steps, EP strategies and shrinking OriginalL_SHADE populations.
+- Support 29 biological and ecosystem optimizers with colony-specific initialization and rollback tests.

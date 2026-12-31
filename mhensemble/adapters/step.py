@@ -298,6 +298,13 @@ class MealpyStepAdapter:
             if type(opt) is m.ABC.OriginalABC:
                 opt.trials[i] = 0
             opt.pop[i] = agent
+            if type(opt) is m.AAA.OriginalAAA:
+                opt.starvation[i] = 0
+                fitness = np.array([a.target.fitness for a in opt.pop])
+                initial = opt.calculate_greatness(
+                    np.ones(len(opt.pop)), fitness, opt.problem.minmax
+                )
+                opt.alg_size_matrix[i] = initial[i]
             if type(opt) is m.GWO.OriginalGWO:
                 # Native GWO maintains a historical three-leader pool.
                 _, opt.leaders, _ = opt.get_special_agents(

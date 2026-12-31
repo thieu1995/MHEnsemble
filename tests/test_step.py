@@ -36,6 +36,10 @@ def test_native_equivalence(cls, problem, direction):
             np.testing.assert_array_equal(a.local_solution, b.local_solution)
             assert a.local_target.fitness == b.local_target.fitness
     for attr in [
+        "starvation",
+        "alg_size_matrix",
+        "weights",
+        "dyn_beta",
         "trials",
         "dyn_pop_size",
         "noise",
