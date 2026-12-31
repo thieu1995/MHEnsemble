@@ -64,3 +64,11 @@ Use a ring to exchange candidates between a single chain and three populations.
 
 .. literalinclude:: ../examples/32_physics_based.py
    :language: python
+
+Swarms with native population updates
+-------------------------------------
+
+Count accepted transfers by original source on a shifted objective with heterogeneous bounds.
+
+.. literalinclude:: ../examples/33_swarm_portfolio.py
+   :language: python

@@ -12,3 +12,4 @@
 - Add 26 human-based optimizers with DRA community updates, WarSO resets and cultural selection validation.
 - Add 17 mathematical and harmony optimizers and distinguish migrants with identical positions from different sources.
 - Support 31 physics-based optimizers, including cooling chains, orbital state and weighted opposition searches.
+- Enable 58 more swarm optimizers and compare complete proposal sequences and bidirectional island transfers across the registry.

@@ -197,6 +197,34 @@ SwarmSA retains its full population. OriginalEFO and the two single-chain
 annealers perform only one trial per epoch. Epoch limits therefore matter
 even when the evaluation cap is high.
 
+Swarms with native population updates
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``ACOR.OriginalACOR``, ``ALO.DevALO``, ``ALO.OriginalALO``, ``AO.AAO``,
+``AO.OriginalAO``, ``ARO.IARO``, ``ARO.LARO``, ``ARO.OriginalARO``,
+``AVOA.OriginalAVOA``, ``BES.OriginalBES``, ``BWO.OriginalBWO``,
+``BeesA.CleverBookBeesA``, ``CFOA.OriginalCFOA``, ``CSA.OriginalCSA``,
+``ChOA.OriginalChOA``, ``CoatiOA.OriginalCoatiOA``,
+``CrayfishOA.OriginalCrayfishOA``, ``DandelionO.DevDandelionO``,
+``DandelionO.OriginalDandelionO``, ``EEFO.OriginalEEFO``, ``EGO.OriginalEGO``,
+``FA.OriginalFA``, ``FFA.MLFA_GD``, ``FFO.OriginalFFO``, ``FHO.OriginalFHO``,
+``GJO.OriginalGJO``, ``GOA.OriginalGOA``, ``GSO.OriginalGSO``, ``HO.OriginalHO``,
+``JA.DevJA``, ``JA.LevyJA``, ``JA.OriginalJA``, ``MFO.OriginalMFO``,
+``MGO.OriginalMGO``, ``MO.OriginalMO``, ``MSA.OriginalMSA``, ``NGO.OriginalNGO``,
+``NMRA.ImprovedNMRA``, ``NMRA.OriginalNMRA``, ``NWOA.OriginalNO``,
+``OOA.OriginalOOA``, ``ORCA.OriginalOrcaPA``, ``OSA.OriginalOSA``,
+``PFA.OriginalPFA``, ``POA.OriginalPOA``, ``RFO.OriginalRFO``, ``RSA.OriginalRSA``,
+``SFOA.OriginalSFOA``, ``SHO.OriginalSHO``, ``SLO.OriginalSLO``, ``SSA.DevSSA``,
+``SSA.OriginalSSA``, ``SSO.OriginalSSO``, ``STO.OriginalSTO``,
+``ServalOA.OriginalServalOA``, ``TDO.OriginalTDO``, ``WaOA.OriginalWaOA``,
+``ZOA.OriginalZOA``.
+
+These variants construct migrants using the native empty-agent factory
+and the evaluated target. They need no persistent slot memory beyond
+the agent. Sorted variants are reordered after all incoming edges have
+been processed. Several variants generate multiple trials per member.
+A matching epoch count does not imply matching evaluation cost.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 
@@ -204,7 +232,9 @@ Every class listed above was also exercised with native black-box starts,
 population extraction, a restarted island and independent outer threads.
 The equivalence test uses a four-dimensional Sphere, seed 32, 12 agents
 and five epochs for minimization and maximization. Exact classes are
-checked. JADE needs ``pop_size * pt >= 1``. MEALPY emits a version-change
+checked. Tests compare every trial vector and objective value in order.
+Each class also exchanges two migrants in both directions with a DE island
+on a shifted quadratic with unequal coordinate bounds. JADE needs ``pop_size * pt >= 1``. MEALPY emits a version-change
 warning for OriginalSHADE. Unregistered classes may work through solve,
 subject to their own population, start and initialization conventions.
 The reconstruction helper ``_new_with_parameters`` is release-specific.

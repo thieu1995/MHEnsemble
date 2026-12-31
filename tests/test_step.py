@@ -13,7 +13,8 @@ def test_native_equivalence(cls, problem, direction):
     problem["minmax"] = direction
     native = registered_model(cls, 5)
     expected = native.solve(problem, mode="single", seed=32)
-    calls = len(problem["obj_func"].calls)
+    reference = problem["obj_func"].calls
+    calls = len(reference)
     problem["obj_func"] = Counter()
     step = MealpyStepAdapter(native).initialize(problem, seed=32)
     identity = step.model
@@ -23,12 +24,17 @@ def test_native_equivalence(cls, problem, direction):
     assert actual.fitness == expected.target.fitness
     np.testing.assert_array_equal(actual.solution, expected.solution)
     assert len(problem["obj_func"].calls) == step.get_nfe() == calls
+    # Equal best values alone could hide different proposals or random streams.
+    trials = problem["obj_func"].calls
+    np.testing.assert_array_equal([x for x, _ in reference], [x for x, _ in trials])
+    np.testing.assert_array_equal([y for _, y in reference], [y for _, y in trials])
     assert native.nfe_counter == identity.nfe_counter
     assert native.history.list_global_best_fit == identity.history.list_global_best_fit
     assert native.history.list_diversity == identity.history.list_diversity
     for a, b in zip(native.pop, identity.pop, strict=True):
         np.testing.assert_array_equal(a.solution, b.solution)
         assert a.target.fitness == b.target.fitness
+        assert b.target.fitness == pytest.approx(b.solution @ b.solution)
         for key in (
             "velocity",
             "strategy",
