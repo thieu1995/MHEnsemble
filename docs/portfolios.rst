@@ -14,3 +14,13 @@ the measured target. An explicit re-evaluation costs another call.
 
 .. literalinclude:: ../examples/26_particle_swarms.py
    :language: python
+
+Grey wolf and whale variants
+----------------------------
+
+This example mixes opposition-based initialization, a chaotic map,
+feedback and mutualism. Inspect the call counts to see the cost variation
+across members even when they finish the same number of rounds.
+
+.. literalinclude:: ../examples/27_wolves_whales.py
+   :language: python

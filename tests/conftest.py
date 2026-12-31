@@ -42,3 +42,11 @@ def verify(result, problem, limit):
     assert result.solution.shape == (4,) and np.all(np.abs(result.solution) <= 5)
     assert result.archive[0].fitness == result.fitness
     assert result.convergence[-1] == result.fitness
+
+
+def registered_model(cls, epoch=5):
+    """Configure legal short native runs for the class under test."""
+    from mealpy import WOA
+
+    overrides = {WOA.HI_WOA: dict(feedback_max=2)}
+    return cls(epoch=epoch, pop_size=12, **overrides.get(cls, {}))

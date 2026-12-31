@@ -26,7 +26,7 @@ class Engine:
         self.steps = {}
         if self.stateful:
             self.steps = {k: MealpyStepAdapter(a) for k, a in run.adapters.items()}
-            sizes = [a.pop_size for a in run.adapters.values()]
+            sizes = [a.initialization_cost for a in self.steps.values()]
             if limits is None and run.budget.limit < sum(sizes):
                 # No full round fits. Reserve one call per arm when possible
                 # and split the rest in proportion to unfilled population slots.

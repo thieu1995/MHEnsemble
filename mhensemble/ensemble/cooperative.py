@@ -1,6 +1,7 @@
 """Synchronous island and shared-archive cooperation."""
 
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -48,62 +49,74 @@ class CooperativeEnsemble(IterativeEnsemble):
                     pop, self.migration_size, self.selection, ev.sign, r.rng
                 )
         for j, dest in enumerate(r.names):
+            if r.budget.reason:
+                break
             if dest not in active or not r.population.get(dest):
                 continue
-            current = list(r.population[dest])
-            available = set(range(len(current)))
-            for i in np.flatnonzero(edges[:, j]):
-                source = r.names[i]
-                for point in outgoing.get(source, []):
-                    if not available or r.budget.reason:
-                        break
-                    idx = replacement_index(
-                        current, point, self.replacement, ev.sign, r.rng, available
-                    )
-                    if (
-                        idx is not None
-                        and self.acceptance
-                        and not self.acceptance(point, current[idx])
-                    ):
-                        idx = None
-                    if idx is not None:
-                        if engine.stateful:
-                            step = engine.steps[dest]
-                            if step.is_terminated() or dest in r.failed:
-                                break
-                            if self.reevaluate:
-                                installed = 0
-                                with r.segment(dest, 1, "migration"):
-                                    installed = step.inject_solutions(
-                                        [point], [idx], reevaluate=True
-                                    )
-                            else:
-                                installed = step.inject_solutions([point], [idx])
-                            if not installed:
-                                break
-                            current[idx] = step.get_population()[idx]
-                        else:
-                            current[idx] = replace(
-                                point, provenance=point.provenance + (source, dest)
-                            )
-                        available.remove(idx)
-                        ev.credits[point.source]["accepted_migrants"] += 1
-                    if ev.record:
-                        r.history.migrations.append(
-                            dict(
-                                cycle=cycle,
-                                nfe=r.budget.nfe,
-                                source=source,
-                                destination=dest,
-                                origin=point.source,
-                                accepted=idx is not None,
-                                index=idx,
-                                fitness=point.fitness,
-                                trigger=trigger,
-                                provenance=point.provenance,
-                            )
+            batch = engine.steps[dest].migration_batch() if engine.stateful else nullcontext()
+            with batch:
+                self._receive(engine, dest, edges[:, j], outgoing, cycle, trigger)
+            if engine.stateful:
+                r.population[dest] = engine.steps[dest].get_population()
+
+    def _receive(
+        self,
+        engine: Engine,
+        dest: str,
+        incoming: np.ndarray,
+        outgoing: dict,
+        cycle: int,
+        trigger: str,
+    ) -> None:
+        """Assign each destination slot at most once across all incoming edges."""
+        run = engine.run
+        current = run.population[dest]
+        available = set(range(len(current)))
+        for i in np.flatnonzero(incoming):
+            source = run.names[i]
+            for point in outgoing.get(source, []):
+                if not available or run.budget.reason or dest in run.failed:
+                    return
+                idx = replacement_index(
+                    current, point, self.replacement, run.ev.sign, run.rng, available
+                )
+                if idx is not None and self.acceptance and not self.acceptance(point, current[idx]):
+                    idx = None
+                if idx is not None:
+                    if engine.stateful:
+                        step = engine.steps[dest]
+                        if step.is_terminated():
+                            return
+                        cost = (
+                            run.segment(dest, 1, "migration") if self.reevaluate else nullcontext()
                         )
-            r.population[dest] = current
+                        with cost:
+                            if not step.inject_solutions(
+                                [point], [idx], reevaluate=self.reevaluate
+                            ):
+                                return
+                        if dest in run.failed:
+                            return
+                        current[idx] = step.get_member(idx)
+                    else:
+                        current[idx] = replace(point, provenance=point.provenance + (source, dest))
+                    available.remove(idx)
+                    run.ev.credits[point.source]["accepted_migrants"] += 1
+                if run.ev.record:
+                    run.history.migrations.append(
+                        dict(
+                            cycle=cycle,
+                            nfe=run.budget.nfe,
+                            source=source,
+                            destination=dest,
+                            origin=point.source,
+                            accepted=idx is not None,
+                            index=idx,
+                            fitness=point.fitness,
+                            trigger=trigger,
+                            provenance=point.provenance,
+                        )
+                    )
 
     def _optimize(self, run: Run) -> None:
         integer(self.migration_size, "migration_size")
@@ -129,7 +142,7 @@ class CooperativeEnsemble(IterativeEnsemble):
         engine = Engine(run, limits)
         if engine.stateful:
             for name in engine.active():
-                engine.advance(name, run.adapters[name].pop_size, epochs=0)
+                engine.advance(name, engine.steps[name].initialization_cost, epochs=0)
         cycle = stale = 0
         while active := engine.active():
             cycle += 1

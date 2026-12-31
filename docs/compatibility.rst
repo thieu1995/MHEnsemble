@@ -67,6 +67,24 @@ Additional particle swarms
 * ``PSO.C_PSO`` expands its contracted bounds just enough to contain the
   new particle. ``PSO.QDPSO`` needs personal memory only, without velocity.
 
+Grey wolf and whale variants
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``GWO.CG_GWO``, ``GWO.ChaoticGWO``, ``GWO.DevGWO``, ``GWO.ER_GWO``, ``GWO.ExGWO``,
+``GWO.FuzzyGWO``, ``GWO.GWO_WOA``, ``GWO.IGWO``, ``GWO.IOBL_GWO``,
+``GWO.IncrementalGWO``, ``GWO.OGWO``, ``GWO.RW_GWO``, ``WOA.DevWOA``,
+``WOA.DevWOAmM``, ``WOA.HI_WOA``, ``WOA.OriginalWOAmM``.
+
+OriginalGWO merges each accepted migrant into its historical leader pool.
+The chaotic map in ChaoticGWO continues across exchanges. OGWO evaluates
+an opposition population at initialization, so its initial allocation is
+twice the configured population size. HI_WOA requires a feedback interval
+in the native range for short runs. It was tested with ``feedback_max=2``.
+Stateful migration keeps replacement slots stable until the last incoming
+edge has been processed, then restores the required fitness ordering.
+DS_GWO inherits the empty base evolution method in this release and is
+excluded from stateful registration.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 

@@ -129,7 +129,10 @@ class Trajectories:
 def warm_start(t: Trajectories, amount: int) -> None:
     """Fund initialization for every arm first, then top up to the requested warm-up."""
     r = t.r
-    need = [max(amount, r.adapters[k].pop_size) if t.engine.stateful else amount for k in r.names]
+    need = [
+        max(amount, t.engine.steps[k].initialization_cost) if t.engine.stateful else amount
+        for k in r.names
+    ]
     small = sum(need) > r.budget.remaining
     r.metadata["warmup_truncated"] = small
     if r.metadata.get("partial_initialization"):
@@ -138,7 +141,9 @@ def warm_start(t: Trajectories, amount: int) -> None:
         need = allocate(r.budget.remaining, np.ones(len(r.names)))
     for k, q in zip(r.names, need, strict=True):
         if k in t.engine.active() and q:
-            t.pull(k, int(min(q, r.adapters[k].pop_size) if t.engine.stateful else q))
+            t.pull(
+                k, int(min(q, t.engine.steps[k].initialization_cost) if t.engine.stateful else q)
+            )
     for k, q in zip(r.names, need, strict=True):
         if k in t.engine.active() and r.count(k) < q:
             t.pull(k, int(q - r.count(k)))
@@ -275,7 +280,7 @@ class BanditEnsemble(IterativeEnsemble):
                 if untried and len(untried) * interval > run.budget.remaining:
                     truncated = True
                     amount = (
-                        run.adapters[run.names[i]].pop_size
+                        t.engine.steps[run.names[i]].initialization_cost
                         if t.engine.stateful
                         else max(1, run.budget.remaining // len(untried))
                     )

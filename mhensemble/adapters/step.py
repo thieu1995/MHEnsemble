@@ -1,5 +1,6 @@
 """Version-specific control of the unmodified MEALPY 3.2.0 lifecycle."""
 
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from time import perf_counter
@@ -66,6 +67,29 @@ class MealpyStepAdapter:
         self._finalized = False
         self.interrupted = False
         self._origin = {}
+        self._defer_sort = False
+
+    @property
+    def initialization_cost(self) -> int:
+        """Nominal calls to create a fresh population including opposition trials."""
+        factor = 2 if type(self.adapter.prototype) is m.GWO.OGWO else 1
+        return factor * self.adapter.pop_size
+
+    @contextmanager
+    def migration_batch(self):
+        """Keep slot indices stable until all incoming edges have been processed."""
+        if self._defer_sort or self.is_terminated():
+            raise RuntimeError("A migration batch needs a live optimizer outside another batch")
+        self._sort_pending = False
+        self._defer_sort = True
+        try:
+            yield
+        finally:
+            self._defer_sort = False
+            if self._sort_pending:
+                self.model.pop, _ = self.model.get_sorted_population(
+                    self.model.pop, self.model.problem.minmax
+                )
 
     def initialize(
         self,
@@ -119,6 +143,8 @@ class MealpyStepAdapter:
 
     def step(self) -> bool:
         """Complete at most one native epoch. Return whether it completed."""
+        if self._defer_sort:
+            raise RuntimeError("Complete the migration batch before evolving")
         if self.is_terminated():
             return False
         opt = self.model
@@ -202,6 +228,12 @@ class MealpyStepAdapter:
             a.solution, float(a.target.fitness), self.name, context=self.evaluator.context
         )
 
+    def get_member(self, index: int) -> Candidate:
+        """Read a single population slot without copying all other members."""
+        if self.model is None:
+            raise RuntimeError("Initialize the adapter before reading a member")
+        return self._point(self.model.pop[index])
+
     def get_population(self) -> list[Candidate]:
         """Return an isolated snapshot of the last complete generation."""
         if self.model is None:
@@ -253,13 +285,21 @@ class MealpyStepAdapter:
             if type(opt) is m.ABC.OriginalABC:
                 opt.trials[i] = 0
             opt.pop[i] = agent
+            if type(opt) is m.GWO.OriginalGWO:
+                # Native GWO maintains a historical three-leader pool.
+                _, opt.leaders, _ = opt.get_special_agents(
+                    [*opt.leaders, agent], n_best=3, minmax=opt.problem.minmax
+                )
             self._origin[self._key(agent)] = replace(p, provenance=p.provenance + (self.name,))
             installed += 1
         if installed:
             ordered, opt.g_best = opt.update_global_best_agent(opt.pop, save=False)
             opt.g_worst = opt.history.list_global_worst[-1].copy()
             if opt.sort_flag:
-                opt.pop = ordered
+                if self._defer_sort:
+                    self._sort_pending = True
+                else:
+                    opt.pop = ordered
         return installed
 
     def finalize(self) -> Candidate | None:

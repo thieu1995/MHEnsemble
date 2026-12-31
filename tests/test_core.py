@@ -7,7 +7,7 @@ from time import sleep
 import mealpy as m
 import numpy as np
 import pytest
-from conftest import Counter, verify
+from conftest import Counter, registered_model, verify
 
 import mhensemble as mh
 from mhensemble.adapters import STATEFUL_CLASSES, MealpyAdapter, MealpyStepAdapter, OptimizerAdapter
@@ -189,12 +189,12 @@ def test_identifiers_and_settings(models, problem):
 
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_verified_black_box(cls, problem):
-    source = cls(3, 12)
+    source = registered_model(cls, 3)
     adapter = MealpyAdapter(source)
     x = np.zeros((12, 4))
     x[1:] = np.random.default_rng(24).uniform(-3, 3, (11, 4))
     original = x.copy()
-    p = adapter.solve(problem, max_evaluations=200, seed=24, starting_solutions=x)
+    p = adapter.solve(problem, max_evaluations=4000, seed=24, starting_solutions=x)
     assert p.fitness == 0 and np.array_equal(x, original)
     assert len(adapter.population) == 12 and len(adapter.history.list_global_best_fit) == 3
     assert all(xx @ xx == pytest.approx(y) for xx, y in adapter.population)
@@ -242,7 +242,7 @@ def test_cross_context_reevaluation(problem, models):
 
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_threaded_restart_compatibility(cls, problem):
-    base = cls(10, 12)
+    base = registered_model(cls, 10)
     independent = mh.IndependentEnsemble([base, base], n_jobs=2, seed=23, max_evaluations=90)
     result = independent.solve(problem)
     verify(result, problem, 90)

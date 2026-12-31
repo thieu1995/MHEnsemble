@@ -19,7 +19,7 @@ PARTICLE_SWARMS = (
     m.PSO.QDPSO,
 )
 
-STATEFUL_CLASSES = (
+BOUNDED_CLASSES = (
     *PARTICLE_SWARMS,
     m.DE.OriginalDE,
     m.GWO.OriginalGWO,
@@ -34,7 +34,29 @@ STATEFUL_CLASSES = (
 
 # Only these classes have a confirmed upper bound of three calls per
 # population member in a single epoch. Other classes use a checkpoint every step.
-BOUNDED_EPOCHS = frozenset(STATEFUL_CLASSES)
+BOUNDED_EPOCHS = frozenset(BOUNDED_CLASSES)
+
+WOLF_AND_WHALE_VARIANTS = (
+    m.GWO.CG_GWO,
+    m.GWO.ChaoticGWO,
+    m.GWO.DevGWO,
+    m.GWO.ER_GWO,
+    m.GWO.ExGWO,
+    m.GWO.FuzzyGWO,
+    m.GWO.GWO_WOA,
+    m.GWO.IGWO,
+    m.GWO.IOBL_GWO,
+    m.GWO.IncrementalGWO,
+    m.GWO.OGWO,
+    m.GWO.RW_GWO,
+    m.WOA.DevWOA,
+    m.WOA.DevWOAmM,
+    m.WOA.HI_WOA,
+    m.WOA.OriginalWOAmM,
+)
+
+STATEFUL_CLASSES = (*BOUNDED_CLASSES, *WOLF_AND_WHALE_VARIANTS)
+
 
 # Additional fields that may change before a budget stop inside evolve().
 EPOCH_STATE = MappingProxyType(
@@ -44,6 +66,10 @@ EPOCH_STATE = MappingProxyType(
         m.PSO.CL_PSO: ("flags",),
         m.ABC.OriginalABC: ("trials",),
         m.GWO.OriginalGWO: ("leaders",),
+        m.GWO.ChaoticGWO: ("chao_value",),
+        m.WOA.HI_WOA: ("dyn_feedback_count",),
+        m.WOA.OriginalWOAmM: ("_stall_count", "_stall_fit"),
+        m.WOA.DevWOAmM: ("_stall_count", "_stall_fit"),
         m.DE.JADE: ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f"),
         m.SHADE.OriginalSHADE: ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f", "k_counter"),
     }

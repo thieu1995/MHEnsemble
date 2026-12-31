@@ -1,7 +1,7 @@
 import mealpy as m
 import numpy as np
 import pytest
-from conftest import Counter
+from conftest import Counter, registered_model
 
 from mhensemble.adapters import STATEFUL_CLASSES, MealpyStepAdapter, capabilities
 from mhensemble.core import EvaluationBudget, ObjectiveEvaluator
@@ -11,7 +11,7 @@ from mhensemble.core import EvaluationBudget, ObjectiveEvaluator
 @pytest.mark.parametrize("direction", ["min", "max"])
 def test_native_equivalence(cls, problem, direction):
     problem["minmax"] = direction
-    native = cls(5, 12)
+    native = registered_model(cls, 5)
     expected = native.solve(problem, mode="single", seed=32)
     calls = len(problem["obj_func"].calls)
     problem["obj_func"] = Counter()
@@ -56,8 +56,8 @@ def test_native_equivalence(cls, problem, direction):
 
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_injection(cls, problem):
-    ev = ObjectiveEvaluator(problem, EvaluationBudget(200))
-    step = MealpyStepAdapter(cls(4, 12)).initialize(evaluator=ev, seed=15)
+    ev = ObjectiveEvaluator(problem, EvaluationBudget(4000))
+    step = MealpyStepAdapter(registered_model(cls, 4)).initialize(evaluator=ev, seed=15)
     step.step()
     ev.evaluate("sender", np.zeros(4))
     before = step.get_nfe()
@@ -102,4 +102,21 @@ def test_documented_registry():
     assert len(set(STATEFUL_CLASSES)) == len(STATEFUL_CLASSES)
     for cls in STATEFUL_CLASSES:
         assert f"{cls.__module__.split('.')[-1]}.{cls.__name__}" in guide
-        assert capabilities(cls(epoch=5, pop_size=12)).state_preserving_migration
+        assert capabilities(registered_model(cls, 5)).state_preserving_migration
+
+
+@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+def test_partial_generation_restores_population(cls, problem):
+    adapter = MealpyStepAdapter(registered_model(cls))
+    limit = adapter.initialization_cost + 1
+    adapter.initialize(problem, seed=6, max_evaluations=limit)
+    before = adapter.get_population()
+    assert before and adapter.get_nfe() == adapter.initialization_cost
+    adapter.step()
+    assert len(problem["obj_func"].calls) == adapter.get_nfe() == limit
+    if adapter.interrupted:
+        assert adapter.epoch == 0
+        for a, b in zip(before, adapter.get_population(), strict=True):
+            np.testing.assert_array_equal(a.solution, b.solution)
+            assert a.fitness == b.fitness
+        assert adapter.finalize().fitness == min(y for _, y in problem["obj_func"].calls)
