@@ -17,6 +17,23 @@ evaluation independently of epoch completion. Compare single-mode stepping
 with native single-mode execution before using it for migration. Keep restart
 and step semantics separate. No publication or remote changes.
 
+## Registry expansion on `dev/0.1.0`
+
+- [x] Verify exact classes against the installed MEALPY 3.2.0 wheel. Of
+  401 distinct classes exposed by its registry, 258 have stateful support
+  in MHEnsemble, including 248 additions to the initial ten.
+- [x] Commit each family with compatibility notes, tests and a runnable
+  example. See [examples 26 through 36](docs/portfolios.rst).
+- [x] Compare every proposed position and fitness in order, native histories,
+  final populations, counts, random streams and relevant internal state.
+  Exercise both objective directions, heterogeneous island exchange,
+  starting populations, explicit restarts and independent outer threads.
+- [x] Check partial generations against an external objective log for all
+  registered classes. Protect [black-box transfers](docs/execution.rst)
+  from stale targets on in-place updates. See example 37.
+- [x] Check all qualified names in Python and the benchmark runner. Verify
+  [the variant protocol](benchmarks/registry.json) and example 38.
+
 ## Local verification for 0.1.0
 
 Both environments used the published MEALPY 3.2.0 distribution on macOS
@@ -26,19 +43,23 @@ the numerical dependencies and exact registered optimizer classes.
 
 | Check | Observed outcome |
 |---|---|
-| CPython 3.12.13 with extras | 455 passed, 0 failed, 0 skipped |
-| CPython 3.10.20 with runtime dependencies and pytest | 446 passed, 0 failed, 9 optional tests skipped |
-| Statement coverage | 1,816 of 1,916 statements, 94.78% overall |
-| Coverage by component | Core 94.94%, ensemble 94.54%, budget 97.33% |
-| Examples | 25 numbered scripts, custom allocation and README quick start succeeded |
+| CPython 3.12.13 with extras | 2,818 passed, 0 failed, 0 skipped |
+| CPython 3.10.20 with runtime dependencies and pytest | 2,809 passed, 0 failed, 9 optional tests skipped |
+| Statement coverage | 2,010 of 2,113 statements, 95.13% overall |
+| Coverage by component | Core 94.96%, ensemble 94.31%, budget 97.33%, adapters 98.05% |
+| Examples | 38 numbered scripts, custom allocation and README quick start succeeded |
 | Local checks | Ruff lint and format, Sphinx with warnings as errors, wheel, sdist and strict Twine checks passed |
-| Installation | Clean wheel environment passed pip check and both quick starts outside the checkout |
+| Installation | Clean wheel environment passed pip check, both quick starts and examples 26 through 38 outside the checkout |
 
-The test suite emitted ten upstream warnings about the changed OriginalSHADE
-implementation. The minimum-dependency run skipped tests for scikit-learn,
-OPFUNU and ENOPPY. The local builds used preinstalled build dependencies
-with `python -m build --no-isolation`. The wheel and source distribution
-were compared byte for byte with every Python source file in mhensemble.
+The full suite recorded 586 warnings and the minimum-dependency run
+recorded 21. MEALPY reports a version change in OriginalSHADE, uses the
+deprecated NumPy fix function in TSA and can divide by zero in LARO's
+rank calculation. The tested LARO calls returned finite values. The
+minimum-dependency run skipped tests for scikit-learn, OPFUNU and ENOPPY.
+The local builds used preinstalled build dependencies with
+`python -m build --no-isolation`. All 25 package Python files in the
+wheel and 112 package, test, example, documentation and benchmark files
+in the source archive matched their source bytes.
 
 ### Measured experiments
 
@@ -51,8 +72,16 @@ were compared byte for byte with every Python source file in mhensemble.
   with seeds 42 and 73. All 64 runs used exactly 240 evaluations each,
   totaling 15,360. Minimum observed fitness across these trials was
   0.0002515131929176533 on Sphere and 0.0439387110017333 on Ackley.
-  Local output is under `benchmark-results/smoke/`. These are integration
-  observations only. Two seeds do not support general performance claims.
+  The expanded registry run used `benchmark-results/smoke-registry/` to
+  preserve the original output. Five of the 64 final fitness values changed
+  from the initial implementation, all in cooperative or island methods
+  after the migration changes.
+- The variant protocol ran six methods on the same two functions and seeds.
+  All 24 runs used 240 calls each, totaling 5,760. Local output is under
+  `benchmark-results/registry/`. Repeating both protocols on the current
+  code reproduced the solutions, fitness, convergence, per-source counts
+  and contributions in all 88 runs. Two seeds support integration checks
+  only and do not establish performance advantages.
 - The learned example collected four training trajectories for 1,920 calls
   and evaluated two held-out shifts for 480 calls each.
 
@@ -60,6 +89,8 @@ were compared byte for byte with every Python source file in mhensemble.
 
 The GitHub workflows were prepared locally. Remote CI and the large research
 configuration have not been run. Before publication, check the other Python
-and platform targets. Require fresh equivalence and state-injection tests
-before expanding the registry or relaxing the pinned MEALPY dependency.
+and platform targets. The 143 unregistered classes require individual
+lifecycle review before stateful use. Prioritize algorithms with nested
+populations and custom initialization. Require fresh equivalence and
+state-injection tests before relaxing the pinned MEALPY dependency.
 Use independent benchmark families and adequate repetitions for inference.
