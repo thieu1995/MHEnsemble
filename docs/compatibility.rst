@@ -237,6 +237,29 @@ tails, population, random streams and algorithm state. Earlier history
 is not copied. The ledger retains every completed evaluation, including
 any improvement after the checkpoint. An interrupted arm is terminal.
 
+Swarms with individual memory
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``AHA.OriginalAHA``, ``AHO.OriginalAHO``, ``BA.AdaptiveBA``, ``BA.DevBA``,
+``BA.OriginalBA``, ``BFO.ABFO``, ``BFO.OriginalBFO``, ``BSA.OriginalBSA``,
+``CSO.OriginalCSO``, ``CompSO.OriginalCompSO``, ``DBO.OriginalDBO``,
+``DMOA.DevDMOA``, ``DMOA.OriginalDMOA``, ``ESOA.OriginalESOA``, ``FDO.OriginalFDO``,
+``HGS.OriginalHGS``, ``MShOA.DevMShOA``, ``MShOA.OriginalMShOA``,
+``SLO.ImprovedSLO``, ``SLO.ModifiedSLO``, ``SRSR.OriginalSRSR``,
+``SSpiderA.DevSSpiderA``.
+
+The AHA recipient starts with an empty visit row. Other hummingbirds see
+a new food source via the native column update. DBO tracks the incoming
+position through the final sort. DevBA clears velocity. AHO and DMOA
+clear counters. FDO clears pace and MShOA draws a new strategy. Native
+agent construction initializes pulse parameters, nutrient records, masks
+and search flags. BSA was exercised with ``ff=4``.
+
+ModifiedSLO and ImprovedSLO evaluate an opposite point for each initial
+member, for a total of twice the population size. During migration the
+incoming observation itself starts personal memory. Migration does not
+trigger another opposition trial. A raw vector still costs one evaluation.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 

@@ -9,11 +9,55 @@ from ..core.archive import Candidate
 from .registry import PARTICLE_SWARMS
 
 
+def sort_recipients(opt: m.Optimizer, ordered: list[Agent] | None = None) -> None:
+    """Maintain slot-aligned migration state when sorting native agents."""
+    if ordered is None or type(opt) is m.DBO.OriginalDBO:
+        ordered, indices = opt.get_sorted_population(opt.pop, opt.problem.minmax)
+        if type(opt) is m.DBO.OriginalDBO:
+            opt._prev_positions = opt._prev_positions[indices]
+    opt.pop = ordered
+
+
+def _swarm_memory(opt: m.Optimizer, i: int, agent: Agent) -> None:
+    """Reset slot-specific observations without an implicit objective call."""
+    cls = type(opt)
+    if cls is m.AHA.OriginalAHA:
+        opt.visit_table[i] = 0
+        opt.visit_table[i, i] = np.nan
+        opt.update_visit_column(i)
+    elif cls is m.AHO.OriginalAHO:
+        opt.stagnation_counter[i] = 0
+    elif cls is m.BA.DevBA:
+        opt.dyn_list_velocity[i] = 0
+    elif cls is m.DBO.OriginalDBO:
+        opt._prev_positions[i] = agent.solution
+    elif cls in (m.DMOA.DevDMOA, m.DMOA.OriginalDMOA):
+        opt.C[i] = 0
+    elif cls is m.FDO.OriginalFDO:
+        opt.pop_pace[i] = 0
+    elif cls is m.MShOA.OriginalMShOA:
+        opt.polarization[i] = opt.generator.integers(1, 4)
+    elif cls is m.MShOA.DevMShOA:
+        opt.pti[i] = round(1 + 2 * opt.generator.random())
+    elif cls in (m.BSA.OriginalBSA, m.BFO.ABFO, m.SSpiderA.DevSSpiderA, m.SRSR.OriginalSRSR):
+        # Only these audited hooks perform no auxiliary evaluations.
+        opt._finalize_agent(agent)
+    elif cls is m.ESOA.OriginalESOA:
+        agent.local_target = agent.target.copy()
+        agent.g = (
+            np.sum(agent.weights * agent.solution) - opt.get_cost(agent.target)
+        ) * agent.solution
+
+
 def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     """Create fresh individual memory and keep population-wide learning intact."""
     agent = opt.generate_empty_agent(p.solution.copy())
     agent.target = Target(p.fitness)
-    if type(opt) in PARTICLE_SWARMS or type(opt) is m.GMO.OriginalGMO:
+    if type(opt) in PARTICLE_SWARMS or type(opt) in (
+        m.GMO.OriginalGMO,
+        m.SLO.ImprovedSLO,
+        m.SLO.ModifiedSLO,
+    ):
         agent.local_solution = agent.solution.copy()
         agent.local_target = agent.target.copy()
         if type(opt) is m.PSO.CL_PSO:
@@ -34,6 +78,7 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
         )
     if type(opt) is m.ABC.OriginalABC:
         opt.trials[i] = 0
+    _swarm_memory(opt, i, agent)
     opt.pop[i] = agent
     if type(opt) is m.AAA.OriginalAAA:
         opt.starvation[i] = 0

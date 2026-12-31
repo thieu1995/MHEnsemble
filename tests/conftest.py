@@ -46,9 +46,10 @@ def verify(result, problem, limit):
 
 def registered_model(cls, epoch=5):
     """Configure legal short native runs for the class under test."""
-    from mealpy import CEM, GSKA, HC, IWO, WOA
+    from mealpy import BSA, CEM, GSKA, HC, IWO, WOA
 
     overrides = {
+        BSA.OriginalBSA: dict(ff=4),
         CEM.OriginalCEM: dict(n_best=4),
         HC.SwarmHC: dict(neighbour_size=5),
         GSKA.OriginalGSKA: dict(kg=2),

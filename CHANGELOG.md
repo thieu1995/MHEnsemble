@@ -14,3 +14,4 @@
 - Support 31 physics-based optimizers, including cooling chains, orbital state and weighted opposition searches.
 - Enable 58 more swarm optimizers and compare complete proposal sequences and bidirectional island transfers across the registry.
 - Restore native history tails after interrupted intermediate updates in seven multi-phase swarms.
+- Handle individual memory in 22 additional swarms, including hummingbird visits, opposition starts and DBO position history.

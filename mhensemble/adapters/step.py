@@ -12,7 +12,7 @@ from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, EvaluationBudget, integer
 from ..core.evaluator import ObjectiveEvaluator
 from .base import MealpyAdapter, make_adapter
-from .migration import install_migrant
+from .migration import install_migrant, sort_recipients
 from .registry import BOUNDED_EPOCHS, EPOCH_STATE, STATEFUL_CLASSES
 
 
@@ -103,7 +103,7 @@ class MealpyStepAdapter:
         """Nominal calls to create a fresh population including opposition trials."""
         cls = type(self.adapter.prototype)
         size = self.adapter.pop_size
-        if cls in (m.GWO.OGWO, m.TWO.EnhancedTWO):
+        if cls in (m.GWO.OGWO, m.TWO.EnhancedTWO, m.SLO.ModifiedSLO, m.SLO.ImprovedSLO):
             return 2 * size
         if cls is m.TWO.OppoTWO:
             return size + size // 2
@@ -121,9 +121,7 @@ class MealpyStepAdapter:
         finally:
             self._defer_sort = False
             if self._sort_pending:
-                self.model.pop, _ = self.model.get_sorted_population(
-                    self.model.pop, self.model.problem.minmax
-                )
+                sort_recipients(self.model)
 
     def initialize(
         self,
@@ -309,7 +307,7 @@ class MealpyStepAdapter:
                 if self._defer_sort:
                     self._sort_pending = True
                 else:
-                    opt.pop = ordered
+                    sort_recipients(opt, ordered)
         return installed
 
     def finalize(self) -> Candidate | None:

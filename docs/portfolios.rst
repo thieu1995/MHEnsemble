@@ -80,3 +80,11 @@ Interrupt the second phase and compare the exposed population with the best actu
 
 .. literalinclude:: ../examples/34_multiphase.py
    :language: python
+
+Swarms with individual memory
+-----------------------------
+
+Use a shared evaluator to transfer a measured solution between four different optimizer families.
+
+.. literalinclude:: ../examples/35_swarm_memory.py
+   :language: python
