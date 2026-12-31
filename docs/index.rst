@@ -27,4 +27,5 @@ before introducing transfers or online decisions.
    benchmarking
    research
    compatibility
+   portfolios
    api

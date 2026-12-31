@@ -5,3 +5,4 @@
 - Introduced nine single-objective coordination strategies, custom adapters and MEALPY integration.
 - Added call-level accounting, deterministic seed streams, migration, optional supervised selection and plots.
 - Added an experiment runner, examples, native equivalence tests and Sphinx guides.
+- Added seven PSO variants with explicit migration handling for phase, learning flags, personal memory and contracted bounds.

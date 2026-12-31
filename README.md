@@ -56,7 +56,7 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 | BanditEnsemble | Select an arm with bounded rewards | restart | stateful |
 | LearnedEnsemble | Select with an offline regressor | restart | stateful |
 
-Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. Registered classes are `PSO.OriginalPSO`, `DE.OriginalDE`, `GWO.OriginalGWO`, `WOA.OriginalWOA`, `GA.OriginalGA`, `ABC.OriginalABC`, `HHO.OriginalHHO`, `SCA.OriginalSCA`, `DE.JADE` and `SHADE.OriginalSHADE`. Other MEALPY optimizers may work through their native solve interface. Restarting transfers positions into a fresh solve and evaluates starts again.
+Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. See the [verified class registry](docs/compatibility.rst) for the exact MEALPY classes and [runnable portfolios](docs/portfolios.rst) for family-specific examples. Inspect an instance with `mhensemble.adapters.capabilities(optimizer)` or import `STATEFUL_CLASSES` from `mhensemble.adapters`. Other MEALPY optimizers may work through their native solve interface. Restarting transfers positions into a fresh solve and evaluates starts again.
 
 ## Measurement and research
 

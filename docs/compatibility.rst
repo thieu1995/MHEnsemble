@@ -57,6 +57,19 @@ Stateful registry
      - Tested
      - Preserve archive and parameter memories
 
+Additional particle swarms
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* ``PSO.AIW_PSO``, ``PSO.LDW_PSO`` and ``PSO.HPSO_TVAC`` receive a native
+  velocity and independent copies of the incoming position and target.
+* ``PSO.P_PSO`` also samples a new phase for the replaced slot.
+  ``PSO.CL_PSO`` resets only that particle's learning flag.
+* ``PSO.C_PSO`` expands its contracted bounds just enough to contain the
+  new particle. ``PSO.QDPSO`` needs personal memory only, without velocity.
+
+Verification scope
+^^^^^^^^^^^^^^^^^^
+
 Every class listed above was also exercised with native black-box starts,
 population extraction, a restarted island and independent outer threads.
 The equivalence test uses a four-dimensional Sphere, seed 32, 12 agents

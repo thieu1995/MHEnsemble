@@ -12,6 +12,7 @@ from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, EvaluationBudget, integer
 from ..core.evaluator import ObjectiveEvaluator
 from .base import MealpyAdapter, make_adapter
+from .registry import BOUNDED_EPOCHS, EPOCH_STATE, PARTICLE_SWARMS, STATEFUL_CLASSES
 
 
 @dataclass(frozen=True)
@@ -25,21 +26,6 @@ class Capabilities:
     restart_transfer: bool = True
     state_preserving_migration: bool = False
     parallel: bool = True
-
-
-# Exact classes only. Subclasses may introduce additional per-agent state.
-STATEFUL_CLASSES = (
-    m.PSO.OriginalPSO,
-    m.DE.OriginalDE,
-    m.GWO.OriginalGWO,
-    m.WOA.OriginalWOA,
-    m.GA.OriginalGA,
-    m.ABC.OriginalABC,
-    m.HHO.OriginalHHO,
-    m.SCA.OriginalSCA,
-    m.DE.JADE,
-    m.SHADE.OriginalSHADE,
-)
 
 
 def capabilities(optimizer) -> Capabilities:
@@ -141,23 +127,17 @@ class MealpyStepAdapter:
             budget.remaining,
             self.ceiling - self.get_nfe() if self.ceiling is not None else budget.remaining,
         )
-        # ABC can generate scouts and HHO can evaluate two additional dives.
         checkpoint = None
-        if available < 3 * opt.pop_size or budget.max_time is not None:
-            # Keep only mutable search state. Histories, objectives and logs can be large.
-            keys = (
-                "pop",
-                "g_best",
-                "g_worst",
-                "trials",
-                "dyn_pop_archive",
-                "dyn_miu_cr",
-                "dyn_miu_f",
-                "k_counter",
-                "generator",
-                "rng",
-            )
-            checkpoint = deepcopy({k: getattr(opt, k) for k in keys if hasattr(opt, k)})
+        if (
+            type(opt) not in BOUNDED_EPOCHS
+            or available < 3 * opt.pop_size
+            or budget.max_time is not None
+        ):
+            keys = ("pop", "g_best", "g_worst", "generator", "rng", *EPOCH_STATE.get(type(opt), ()))
+            checkpoint = deepcopy({k: getattr(opt, k) for k in keys})
+            variable_states = [
+                deepcopy(v.generator.bit_generator.state) for v in opt.problem.bounds
+            ]
         start = perf_counter()
         try:
             opt.evolve(self.epoch + 1)
@@ -165,6 +145,8 @@ class MealpyStepAdapter:
             if checkpoint is not None:
                 for key, value in checkpoint.items():
                     setattr(opt, key, value)
+                for var, state in zip(opt.problem.bounds, variable_states, strict=True):
+                    var.generator.bit_generator.state = state
             opt.nfe_counter = self.get_nfe()
             self.interrupted = True
             return False
@@ -257,8 +239,17 @@ class MealpyStepAdapter:
                 opt.nfe_counter += 1
             agent = opt.generate_empty_agent(p.solution.copy())
             agent.target = Target(p.fitness)
-            if type(opt) is m.PSO.OriginalPSO:
+            if type(opt) in PARTICLE_SWARMS:
+                agent.local_solution = agent.solution.copy()
                 agent.local_target = agent.target.copy()
+                if type(opt) is m.PSO.CL_PSO:
+                    opt.flags[i] = 0
+                elif type(opt) is m.PSO.P_PSO:
+                    opt.dyn_delta_list[i] = opt.generator.uniform(0, 2 * np.pi)
+                elif type(opt) is m.PSO.C_PSO:
+                    # Enclose a possible new guide before the next bound contraction.
+                    opt.dyn_lb = np.minimum(opt.dyn_lb, agent.solution)
+                    opt.dyn_ub = np.maximum(opt.dyn_ub, agent.solution)
             if type(opt) is m.ABC.OriginalABC:
                 opt.trials[i] = 0
             opt.pop[i] = agent

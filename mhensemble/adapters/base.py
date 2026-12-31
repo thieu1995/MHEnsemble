@@ -12,6 +12,7 @@ from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, integer
 from ..core.evaluator import ObjectiveEvaluator
 from ..core.problem import normalize, repair
+from .registry import PARTICLE_SWARMS
 
 
 class OptimizerAdapter(ABC):
@@ -76,7 +77,7 @@ class MealpyAdapter(OptimizerAdapter):
         The position and velocity streams are independent in MEALPY 3.2.0.
         Sampling starts on a local problem leaves the optimizer stream intact.
         """
-        if type(self.prototype) is not mealpy.PSO.OriginalPSO:
+        if type(self.prototype) not in PARTICLE_SWARMS:
             return starting_solutions
         if starting_solutions is None:
             if not callable(getattr(problem, "repair", None)):

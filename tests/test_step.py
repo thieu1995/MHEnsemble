@@ -31,9 +31,20 @@ def test_native_equivalence(cls, problem, direction):
         assert a.target.fitness == b.target.fitness
         if hasattr(a, "velocity"):
             np.testing.assert_array_equal(a.velocity, b.velocity)
+        if hasattr(a, "local_solution"):
             np.testing.assert_array_equal(a.local_solution, b.local_solution)
             assert a.local_target.fitness == b.local_target.fitness
-    for attr in ["trials", "dyn_miu_f", "dyn_miu_cr", "k_counter"]:
+    for attr in [
+        "trials",
+        "dyn_miu_f",
+        "dyn_miu_cr",
+        "k_counter",
+        "v_max",
+        "dyn_delta_list",
+        "flags",
+        "dyn_lb",
+        "dyn_ub",
+    ]:
         if hasattr(native, attr):
             np.testing.assert_array_equal(getattr(native, attr), getattr(identity, attr))
     assert native.generator.bit_generator.state == identity.generator.bit_generator.state
@@ -66,7 +77,10 @@ def test_injection(cls, problem):
 
 
 def test_capability(problem):
-    other = m.PSO.C_PSO(3, 12)
+    class UnregisteredPSO(m.PSO.OriginalPSO):
+        """Even inheriting from a registered class needs an explicit audit."""
+
+    other = UnregisteredPSO(3, 12)
     assert not capabilities(other).stateful
     with pytest.raises(ValueError, match="restart"):
         MealpyStepAdapter(other)
@@ -79,3 +93,13 @@ def test_partial(problem):
     assert not adapter.step() and adapter.get_nfe() == 13
     assert [p.fitness for p in adapter.get_population()] == [p.fitness for p in before]
     assert adapter.finalize().fitness == min(y for x, y in problem["obj_func"].calls)
+
+
+def test_documented_registry():
+    from pathlib import Path
+
+    guide = (Path(__file__).resolve().parents[1] / "docs" / "compatibility.rst").read_text()
+    assert len(set(STATEFUL_CLASSES)) == len(STATEFUL_CLASSES)
+    for cls in STATEFUL_CLASSES:
+        assert f"{cls.__module__.split('.')[-1]}.{cls.__name__}" in guide
+        assert capabilities(cls(epoch=5, pop_size=12)).state_preserving_migration
