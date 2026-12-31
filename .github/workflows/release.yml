@@ -27,8 +27,10 @@ jobs:
           python -m pip install dist/*.whl
           python -m pip check
           cp examples/01_quickstart.py "$RUNNER_TEMP/quickstart.py"
+          cp examples/38_registered_names.py "$RUNNER_TEMP/registered_names.py"
           cd "$RUNNER_TEMP"
           python quickstart.py
+          python registered_names.py
       - uses: actions/upload-artifact@v7
         with:
           name: mhensemble-distributions

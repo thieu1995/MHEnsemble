@@ -1,7 +1,8 @@
 """Optimizer integration."""
 
 from .base import MealpyAdapter, OptimizerAdapter
-from .step import STATEFUL_CLASSES, Capabilities, MealpyStepAdapter, capabilities
+from .registry import STATEFUL_BY_NAME, STATEFUL_CLASSES
+from .step import Capabilities, MealpyStepAdapter, capabilities
 
 __all__ = [
     "MealpyAdapter",
@@ -9,5 +10,6 @@ __all__ = [
     "Capabilities",
     "MealpyStepAdapter",
     "STATEFUL_CLASSES",
+    "STATEFUL_BY_NAME",
     "capabilities",
 ]

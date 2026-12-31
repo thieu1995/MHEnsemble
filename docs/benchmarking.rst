@@ -14,6 +14,28 @@ schemas. Check actual calls before ranking. Report the dimension, bounds,
 stopping policy, seeds, implementation versions and raw trajectories.
 Summarize repeated seeds within each problem before comparing algorithms.
 
+Registered optimizer variants
+-----------------------------
+
+Use any qualified name from :doc:`compatibility` as a standalone method,
+portfolio member or stacking refiner. Configure its parameters under the
+same key in ``optimizers``. The following protocol compares three registered
+classes, independent search, synchronous islands and stacking with a
+separate refinement class. It runs two problems with two seeds.
+
+.. code-block:: sh
+
+   python -m benchmarks.run --config benchmarks/registry.json
+
+.. literalinclude:: ../benchmarks/registry.json
+   :language: json
+
+Check native population constraints first. For example, the CEM
+configuration selects four of twelve agents. The registry verifies
+execution with specified inputs. It cannot guarantee a feasible or
+fully spent budget for every parameter combination. The runner rejects
+short runs to preserve matched costs.
+
 Statistical assumptions
 -----------------------
 

@@ -58,6 +58,8 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 
 Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. See the [verified class registry](docs/compatibility.rst) for the exact MEALPY classes and [runnable portfolios](docs/portfolios.rst) for family-specific examples. Inspect an instance with `mhensemble.adapters.capabilities(optimizer)` or import `STATEFUL_CLASSES` from `mhensemble.adapters`. Other MEALPY optimizers may work through their native solve interface. Restarting transfers positions into a fresh solve and evaluates starts again.
 
+The registry covers **258 exact classes** in MEALPY 3.2.0. This count includes variants. Tests compare every objective call against seeded native runs in both directions and check two-way migration with a DE island. Use `mhensemble.adapters.STATEFUL_BY_NAME` to look up qualified names such as `GWO.OGWO` and `PSO.CL_PSO`. The [Python example](examples/38_registered_names.py) and [benchmark configuration](benchmarks/registry.json) use the same names.
+
 ## Measurement and research
 
 Initial populations, probes, refinement, restarted populations and new combinations all consume calls. Stateful exchange reuses an evaluated target within a run unless re-evaluation is requested. Exhaustion can interrupt an epoch. Inspect `result.nfe`, `termination_reason`, `optimizer_contributions`, `history` and `metadata`. Configured epochs or time limits may terminate search before the cap.
@@ -70,6 +72,7 @@ Initial populations, probes, refinement, restarted populations and new combinati
 python -m pytest --cov=mhensemble --cov-report=term-missing
 python examples/01_quickstart.py
 python -m benchmarks.run --config benchmarks/smoke.json
+python -m benchmarks.run --config benchmarks/registry.json
 python -m sphinx -W -b html docs docs/_build/html
 python -m build
 python -m twine check --strict dist/*

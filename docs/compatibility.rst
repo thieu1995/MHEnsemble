@@ -20,6 +20,13 @@ MEALPY declares Python >=3.8. MHEnsemble uses Python >=3.10 syntax and APIs.
 Stateful registry
 -----------------
 
+The installed 3.2.0 release lists 401 distinct optimizer classes through
+``mealpy.get_all_optimizers(verbose=False)``. The 258 classes below passed
+the tests in the verification scope. They include algorithm variants.
+The other 143 classes have no stateful registration. The read-only
+``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
+below. An arbitrary dotted import path is never executed.
+
 .. list-table::
    :header-rows: 1
 
@@ -289,7 +296,10 @@ The equivalence test uses a four-dimensional Sphere, seed 32, 12 agents
 and five epochs for minimization and maximization. Exact classes are
 checked. Tests compare every trial vector and objective value in order.
 Each class also exchanges two migrants in both directions with a DE island
-on a shifted quadratic with unequal coordinate bounds. JADE needs ``pop_size * pt >= 1``. MEALPY emits a version-change
+on a shifted quadratic with unequal coordinate bounds. An additional test
+interrupts each native solve two calls beyond initialization and matches
+every exported pair against an independent objective log. JADE needs
+``pop_size * pt >= 1``. MEALPY emits a version-change
 warning for OriginalSHADE. Unregistered classes may work through solve,
 subject to their own population, start and initialization conventions.
 The reconstruction helper ``_new_with_parameters`` is release-specific.

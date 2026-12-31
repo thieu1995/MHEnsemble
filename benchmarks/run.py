@@ -13,6 +13,7 @@ import numpy as np
 from scipy.stats import rankdata
 
 import mhensemble as mh
+from mhensemble.adapters import STATEFUL_BY_NAME
 from mhensemble.analysis import compare_paired
 from mhensemble.core.budget import integer
 from mhensemble.core.result import serializable
@@ -46,14 +47,23 @@ def build_method(name, config, seed):
     budget = config["budget"]
 
     def create(key):
+        cls = OPTIMIZERS.get(key) or STATEFUL_BY_NAME.get(key)
+        if cls is None:
+            raise ValueError(
+                f"Unknown benchmark optimizer {key!r}. Use a baseline or a registered Module.Class name"
+            )
         params = {"epoch": min(budget, 100000), "pop_size": config["population"]}
         params.update(config.get("optimizers", {}).get(key, {}))
-        return OPTIMIZERS[key](**params)
+        return cls(**params)
 
     common = dict(max_evaluations=budget, seed=seed)
-    if name in OPTIMIZERS:
+    if name in OPTIMIZERS or name in STATEFUL_BY_NAME:
         return mh.IndependentEnsemble([create(name)], **common)
+    if name not in ENSEMBLES:
+        raise ValueError(f"Unknown benchmark method {name!r}")
     portfolio = config.get("portfolio", list(OPTIMIZERS))
+    if not portfolio:
+        raise ValueError("A benchmark portfolio must contain at least one optimizer")
     size = integer(config["ensemble_size"], "ensemble_size")
     models = [
         create(portfolio[0 if name == "multi_start" else i % len(portfolio)]) for i in range(size)

@@ -321,6 +321,11 @@ STATEFUL_CLASSES = (
     *WOLF_AND_WHALE_VARIANTS,
 )
 
+# The documented Module.Class names are data, never dynamic imports.
+STATEFUL_BY_NAME = MappingProxyType(
+    {f"{cls.__module__.rsplit('.', 1)[-1]}.{cls.__name__}": cls for cls in STATEFUL_CLASSES}
+)
+
 # These solvers write positions before calling the objective. A budget stop
 # between those writes can leave native fitness attached to a different point.
 IN_PLACE_TRIALS = (m.TWO.OriginalTWO, m.TWO.EnhancedTWO, m.FFA.MLFA_GD)

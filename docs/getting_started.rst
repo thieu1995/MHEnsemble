@@ -37,11 +37,17 @@ Configure optimizers
 
 A sequence preserves order. Repeated unnamed classes receive suffixes such
 as ``_2``. Explicit identifiers must be unique. Names beginning with ``@``
-are reserved. Class names resolve via MEALPY's registry. Factories take
+are reserved. Bare names such as ``OriginalPSO`` resolve via MEALPY's
+registry. Qualified names such as ``PSO.CL_PSO`` must appear in the
+read-only ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping. The same
+qualified names work in :doc:`benchmarking`. Factories take
 no arguments. Use constructor parameters or MEALPY's ``set_parameters``.
 Arbitrary attribute edits after construction are outside the contract.
 
 .. literalinclude:: ../examples/22_heterogeneous_ensemble.py
+   :language: python
+
+.. literalinclude:: ../examples/38_registered_names.py
    :language: python
 
 Use ``get_params`` and ``set_params`` to inspect or update an ensemble.

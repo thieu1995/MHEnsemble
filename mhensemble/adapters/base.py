@@ -13,7 +13,7 @@ from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, integer
 from ..core.evaluator import ObjectiveEvaluator
 from ..core.problem import normalize, repair
-from .registry import IN_PLACE_TRIALS, PARTICLE_SWARMS, STATEFUL_CLASSES
+from .registry import IN_PLACE_TRIALS, PARTICLE_SWARMS, STATEFUL_BY_NAME, STATEFUL_CLASSES
 
 
 class _TransferWindow:
@@ -179,11 +179,15 @@ class MealpyAdapter(OptimizerAdapter):
 
 
 def make_adapter(spec: Any) -> OptimizerAdapter:
-    """Resolve classes exclusively via MEALPY's public class registry."""
+    """Resolve qualified names locally and bare names via MEALPY's public registry."""
     if isinstance(spec, Mapping):
         key = spec["optimizer"]
         if isinstance(key, str):
-            cls = mealpy.get_all_optimizers(verbose=False).get(key)
+            cls = (
+                STATEFUL_BY_NAME.get(key)
+                if "." in key
+                else mealpy.get_all_optimizers(verbose=False).get(key)
+            )
             if cls is None:
                 raise ValueError(f"Unknown MEALPY optimizer {key!r}")
             spec = cls(**spec.get("params", {}))
