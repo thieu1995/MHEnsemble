@@ -139,7 +139,28 @@ HUMAN_BASED = (
     m.WarSO.OriginalWarSO,
 )
 
+MATH_AND_HARMONY = (
+    m.AOA.OriginalAOA,
+    m.CEM.OriginalCEM,
+    m.CGO.OriginalCGO,
+    m.CircleSA.OriginalCircleSA,
+    m.FNO.OriginalFNO,
+    m.GBO.OriginalGBO,
+    m.GMO.OriginalGMO,
+    m.HC.OriginalHC,
+    m.HC.SwarmHC,
+    m.HS.DevHS,
+    m.HS.OriginalHS,
+    m.INFO.OriginalINFO,
+    m.QIO.OriginalQIO,
+    m.RUN.OriginalRUN,
+    m.SCA.DevSCA,
+    m.SCA.QleSCA,
+    m.SHIO.OriginalSHIO,
+)
+
 STATEFUL_CLASSES = (
+    *MATH_AND_HARMONY,
     *HUMAN_BASED,
     *BIO_AND_ECOSYSTEM,
     *EVOLUTIONARY_VARIANTS,
@@ -170,6 +191,9 @@ EPOCH_STATE = MappingProxyType(
         m.CA.OriginalCA: ("dyn_belief_space",),
         m.WarSO.OriginalWarSO: ("wl", "wg"),
         m.DRA.OriginalDRA: ("group_ids", "missionary_indices"),
+        m.CEM.OriginalCEM: ("means", "stdevs"),
+        m.HS.OriginalHS: ("dyn_fw",),
+        m.HS.DevHS: ("dyn_fw",),
         m.PSO.P_PSO: ("dyn_delta_list", "v_max"),
         m.PSO.C_PSO: ("dyn_lb", "dyn_ub"),
         m.PSO.CL_PSO: ("flags",),

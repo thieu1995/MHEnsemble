@@ -151,6 +151,27 @@ OriginalCA requires at least one accepted agent per generation
 ``kg=2``. DRA evaluates two trials per epoch in the tested configuration.
 It may reach its epoch limit with budget left over.
 
+Mathematical optimizers and harmony search
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``AOA.OriginalAOA``, ``CEM.OriginalCEM``, ``CGO.OriginalCGO``,
+``CircleSA.OriginalCircleSA``, ``FNO.OriginalFNO``, ``GBO.OriginalGBO``,
+``GMO.OriginalGMO``, ``HC.OriginalHC``, ``HC.SwarmHC``, ``HS.DevHS``,
+``HS.OriginalHS``, ``INFO.OriginalINFO``, ``QIO.OriginalQIO``, ``RUN.OriginalRUN``,
+``SCA.DevSCA``, ``SCA.QleSCA``, ``SHIO.OriginalSHIO``.
+
+OriginalHC starts with ``pop_size`` members and then retains
+``neighbour_size`` trials. Only an improved incumbent changes the search
+center. The short SwarmHC and CEM runs use ``neighbour_size=5`` and
+``n_best=4``, respectively. GMO initializes the migrant's personal best
+and QleSCA starts a fresh Q-table. Keep diversity in QleSCA populations.
+Its native density divides by the population diameter.
+
+A run-local identifier attached to each new migrant distinguishes equal
+positions from different sources. MEALPY copies that data during selection.
+The controller checks both position and fitness before attributing a
+surviving migrant to its source. Harmony search keeps its bandwidth schedule.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 

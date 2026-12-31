@@ -13,7 +13,7 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     """Create fresh individual memory and keep population-wide learning intact."""
     agent = opt.generate_empty_agent(p.solution.copy())
     agent.target = Target(p.fitness)
-    if type(opt) in PARTICLE_SWARMS:
+    if type(opt) in PARTICLE_SWARMS or type(opt) is m.GMO.OriginalGMO:
         agent.local_solution = agent.solution.copy()
         agent.local_target = agent.target.copy()
         if type(opt) is m.PSO.CL_PSO:

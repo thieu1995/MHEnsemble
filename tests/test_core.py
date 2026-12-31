@@ -196,7 +196,7 @@ def test_verified_black_box(cls, problem):
     original = x.copy()
     p = adapter.solve(problem, max_evaluations=4000, seed=24, starting_solutions=x)
     assert p.fitness == 0 and np.array_equal(x, original)
-    final_size = 4 if cls is m.SHADE.OriginalL_SHADE else 12
+    final_size = {m.SHADE.OriginalL_SHADE: 4, m.HC.OriginalHC: 50}.get(cls, 12)
     assert len(adapter.population) == final_size and len(adapter.history.list_global_best_fit) == 3
     assert all(xx @ xx == pytest.approx(y) for xx, y in adapter.population)
     assert adapter.nfe == len(problem["obj_func"].calls)

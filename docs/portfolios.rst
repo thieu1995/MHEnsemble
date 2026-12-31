@@ -48,3 +48,11 @@ Run a maximization problem on a star with four different search mechanisms.
 
 .. literalinclude:: ../examples/30_human_based.py
    :language: python
+
+Mathematical optimizers and harmony search
+------------------------------------------
+
+Exchange points with a hill climber whose live neighborhood is smaller than its initial population.
+
+.. literalinclude:: ../examples/31_math_and_harmony.py
+   :language: python

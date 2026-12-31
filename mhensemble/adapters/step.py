@@ -67,6 +67,7 @@ class MealpyStepAdapter:
         self._finalized = False
         self.interrupted = False
         self._origin = {}
+        self._next_origin = 0
         self._defer_sort = False
 
     @property
@@ -188,7 +189,7 @@ class MealpyStepAdapter:
         opt.track_optimize_step(opt.pop, self.epoch, perf_counter() - start)
         self.finished = bool(opt.check_termination("end", None, self.epoch))
         if self._origin:
-            retained = {self._key(a) for a in [*opt.pop, opt.g_best]}
+            retained = {getattr(a, "mhensemble_origin", None) for a in [*opt.pop, opt.g_best]}
             self._origin = {k: v for k, v in self._origin.items() if k in retained}
         return True
 
@@ -220,14 +221,13 @@ class MealpyStepAdapter:
             return observed
         return self._point(a)
 
-    @staticmethod
-    def _key(a) -> tuple:
-        # MEALPY may copy an agent with a new ID during selection.
-        return np.asarray(a.solution, dtype=float).tobytes(), float(a.target.fitness)
-
     def _point(self, a) -> Candidate:
-        known = self._origin.get(self._key(a)) if self._origin else None
-        if known is not None:
+        known = self._origin.get(getattr(a, "mhensemble_origin", None))
+        if (
+            known is not None
+            and known.fitness == a.target.fitness
+            and np.array_equal(known.solution, a.solution)
+        ):
             return known
         return Candidate(
             a.solution, float(a.target.fitness), self.name, context=self.evaluator.context
@@ -275,7 +275,11 @@ class MealpyStepAdapter:
                 p = ev.last[self.name]
                 opt.nfe_counter += 1
             agent = install_migrant(opt, i, p)
-            self._origin[self._key(agent)] = replace(p, provenance=p.provenance + (self.name,))
+            # Native Agent.copy() preserves custom data but assigns a new ID.
+            # Two individuals can have identical positions and different origins.
+            self._next_origin += 1
+            agent.update(mhensemble_origin=self._next_origin)
+            self._origin[self._next_origin] = replace(p, provenance=p.provenance + (self.name,))
             installed += 1
         if installed:
             ordered, opt.g_best = opt.update_global_best_agent(opt.pop, save=False)

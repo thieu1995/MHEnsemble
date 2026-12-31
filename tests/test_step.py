@@ -34,6 +34,8 @@ def test_native_equivalence(cls, problem, direction):
                 np.testing.assert_array_equal(getattr(a, key), getattr(b, key))
         if hasattr(a, "local_solution"):
             np.testing.assert_array_equal(a.local_solution, b.local_solution)
+        if hasattr(a, "q_table"):
+            np.testing.assert_array_equal(a.q_table.table, b.q_table.table)
         if hasattr(a, "local_target"):
             assert a.local_target.fitness == b.local_target.fitness
     for attr in [
@@ -42,6 +44,9 @@ def test_native_equivalence(cls, problem, direction):
         "weights",
         "dyn_beta",
         "trials",
+        "means",
+        "stdevs",
+        "dyn_fw",
         "wl",
         "wg",
         "group_ids",
@@ -84,7 +89,7 @@ def test_injection(cls, problem):
     step.step()
     ev.evaluate("sender", np.zeros(4))
     before = step.get_nfe()
-    assert step.inject_solutions([ev.best], [0]) == 1
+    assert step.inject_solutions([ev.last["sender"]], [0]) == 1
     assert step.get_nfe() == before
     assert step.get_best().fitness == 0
     assert step.get_population()[0].source == "sender"
