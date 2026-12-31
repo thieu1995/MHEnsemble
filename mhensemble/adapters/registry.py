@@ -321,6 +321,9 @@ STATEFUL_CLASSES = (
     *WOLF_AND_WHALE_VARIANTS,
 )
 
+# These solvers write positions before calling the objective. A budget stop
+# between those writes can leave native fitness attached to a different point.
+IN_PLACE_TRIALS = (m.TWO.OriginalTWO, m.TWO.EnhancedTWO, m.FFA.MLFA_GD)
 
 # Additional fields that may change before a budget stop inside evolve().
 _SHADE_MEMORY = ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f", "k_counter")

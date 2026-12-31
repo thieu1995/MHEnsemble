@@ -16,3 +16,4 @@
 - Restore native history tails after interrupted intermediate updates in seven multi-phase swarms.
 - Handle individual memory in 22 additional swarms, including hummingbird visits, opposition starts and DBO position history.
 - Support 15 more swarm schedules and allow completed zero-evaluation epochs on tied populations.
+- Prevent stale target transfers from interrupted black-box runs using bounded observation storage and explicit provenance.

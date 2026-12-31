@@ -13,7 +13,7 @@ import mealpy
 import numpy as np
 
 from .._version import __version__
-from ..adapters.base import OptimizerAdapter, make_adapter, resolve
+from ..adapters.base import MealpyAdapter, OptimizerAdapter, make_adapter, resolve
 from .archive import Candidate
 from .budget import BudgetExhausted, EvaluationBudget, integer
 from .evaluator import ObjectiveEvaluator
@@ -188,6 +188,10 @@ class Run:
             backend.search(problem, self.seed(name), starts)
         if name in self.failed:
             return
+        if isinstance(backend, MealpyAdapter) and backend.population_source == "observations":
+            self.metadata.setdefault("interrupted_transfers", {}).setdefault(name, []).append(
+                self.count(name)
+            )
         pop = backend.points(name, self.ev.context)
         if transform is not None:
             pop = [

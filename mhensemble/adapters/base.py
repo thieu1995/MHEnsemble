@@ -1,6 +1,7 @@
 """Black-box extension boundary for optimizers and explicit factories."""
 
 from abc import ABC, abstractmethod
+from collections import deque
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from typing import Any
@@ -12,7 +13,33 @@ from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, integer
 from ..core.evaluator import ObjectiveEvaluator
 from ..core.problem import normalize, repair
-from .registry import PARTICLE_SWARMS
+from .registry import IN_PLACE_TRIALS, PARTICLE_SWARMS, STATEFUL_CLASSES
+
+
+class _TransferWindow:
+    """Retain a bounded set of completed measurements for unsafe interruptions."""
+
+    def __init__(self, problem: mealpy.Problem, size: int):
+        self.objective = problem.obj_func
+        self.sign = 1 if problem.minmax == "min" else -1
+        self.recent = deque(maxlen=size)
+        self.best = None
+
+    def __call__(self, x: np.ndarray) -> float:
+        value = self.objective(x)
+        # The bound objective writes the repaired position back before returning.
+        point = (np.array(x, copy=True), float(np.asarray(value).item()))
+        self.recent.append(point)
+        if self.best is None or self.sign * point[1] < self.sign * self.best[1]:
+            self.best = point
+        return value
+
+    def points(self) -> list[tuple[np.ndarray, float]]:
+        """Keep the best observation, then fill with the latest other trials."""
+        if self.best is None:
+            return []
+        others = [point for point in reversed(self.recent) if point is not self.best]
+        return [self.best, *others[: len(self.recent) - 1]]
 
 
 class OptimizerAdapter(ABC):
@@ -74,6 +101,7 @@ class MealpyAdapter(OptimizerAdapter):
         self.prototype = optimizer
         self.model = None
         self.best = None
+        self.population_source = "native"
 
     def fresh(self) -> mealpy.Optimizer:
         """Reconstruct from constructor inputs without copying past histories."""
@@ -105,19 +133,33 @@ class MealpyAdapter(OptimizerAdapter):
     def search(self, problem: mealpy.Problem, seed: int, starting_solutions=None) -> None:
         """Run the native solver. An interrupted epoch cannot be resumed."""
         self.best = None
+        self.population = []
+        self.population_source = "native"
         m = self.model = self.fresh()
         starting_solutions = self.prepare_starts(problem, starting_solutions, seed)
+        window = None
+        # Unknown classes carry no guarantee about the order of those writes.
+        if type(m) in IN_PLACE_TRIALS or type(m) not in STATEFUL_CLASSES:
+            window = _TransferWindow(problem, self.pop_size)
+            problem = normalize(problem)
+            problem.obj_func = window
         try:
             self.best = m.solve(
                 problem, mode="single", seed=seed, starting_solutions=starting_solutions
             )
+        except BudgetExhausted:
+            if window is not None:
+                self.population_source = "observations"
+                self.population = window.points()
+            raise
         finally:
             self.history = m.history
-            self.population = [
-                (a.solution.copy(), float(a.target.fitness))
-                for a in ([] if m.pop is None else m.pop)
-                if a is not None and a.target is not None
-            ]
+            if self.population_source == "native":
+                self.population = [
+                    (a.solution.copy(), float(a.target.fitness))
+                    for a in ([] if m.pop is None else m.pop)
+                    if a is not None and a.target is not None
+                ]
 
     def solve(
         self, problem, *, max_evaluations: int, seed: int = 0, starting_solutions=None

@@ -295,6 +295,13 @@ subject to their own population, start and initialization conventions.
 The reconstruction helper ``_new_with_parameters`` is release-specific.
 Recheck it and the full lifecycle before lifting the dependency pin.
 
+When a black-box search stops mid-generation, the population exported by
+OriginalTWO, EnhancedTWO, MLFA_GD and unverified classes can consist of
+completed observations. See :doc:`execution` for the exact rule and its
+metadata. Under some inputs LARO issues a divide-by-zero warning in its
+native rank calculation. The observed trial values remained finite in
+the verification runs. MHEnsemble leaves these warnings enabled.
+
 Variable types
 --------------
 

@@ -46,6 +46,30 @@ An optional ``acceptance(migrant, resident)`` can veto a proposed slot.
 Restart acceptance refers to the next starting population. Transfer of
 identical deterministic fitness earns no new incumbent improvement.
 
+Interrupted black-box transfers
+-------------------------------
+
+Some native solvers write a new position before its objective call.
+If a budget stops that call, the old target can still be attached to
+the new position. For ``TWO.OriginalTWO``, ``TWO.EnhancedTWO``,
+``FFA.MLFA_GD`` and classes outside the verified registry, an interrupted
+black-box solve exports the best completed observation from that solve,
+then the most recent other observations up to its population size.
+These are measured trials and can include rejected proposals. A completed
+solve exports its native final population. This rule also applies when
+using explicit restart mode.
+
+Inspect ``MealpyAdapter.population_source`` for ``"observations"`` or
+``"native"``. The result records affected solves by optimizer name and
+cumulative per-optimizer call count in ``metadata["interrupted_transfers"]``.
+This field is omitted when no such interruption occurred. The additional
+buffer holds at most one population plus the incumbent. No objective is
+replayed to repair a stale target. Stateful runs use the last completed
+population and retain partial observations separately.
+
+.. literalinclude:: ../examples/37_interrupted_transfer.py
+   :language: python
+
 Reproducibility and parallel execution
 ---------------------------------------
 
