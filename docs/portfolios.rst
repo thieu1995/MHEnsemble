@@ -88,3 +88,11 @@ Use a shared evaluator to transfer a measured solution between four different op
 
 .. literalinclude:: ../examples/35_swarm_memory.py
    :language: python
+
+Swarm schedules and variable trial counts
+-----------------------------------------
+
+Print per-step call counts on a landscape with plateaus.
+
+.. literalinclude:: ../examples/36_swarm_schedules.py
+   :language: python

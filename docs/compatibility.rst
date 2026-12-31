@@ -260,6 +260,26 @@ member, for a total of twice the population size. During migration the
 incoming observation itself starts personal memory. Migration does not
 trigger another opposition trial. A raw vector still costs one evaluation.
 
+Swarm schedules and variable trial counts
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``BeesA.OriginalBeesA``, ``BeesA.ProbBeesA``, ``EPC.DevEPC``, ``FOX.DevFOX``,
+``FOX.OriginalFOX``, ``HBA.OriginalHBA``, ``MPA.OriginalMPA``,
+``NWOA.OriginalNWOA``, ``OFA.OriginalOFA``, ``ORCA.OriginalOrcaOA``,
+``SCSO.OriginalSCSO``, ``SeaHO.OriginalSeaHO``, ``SquirrelSA.OriginalSquirrelSA``,
+``TSO.OriginalTSO``, ``WSO.OriginalWSO``.
+
+These optimizers retain population-wide schedules and native control
+parameters across exchanges. WSO resets the incoming slot's motion.
+DevEPC moves only towards strictly better solutions. A flat population
+can therefore complete epochs with zero calls while its heat schedule
+continues. These steps count as elapsed epochs and spend no budget.
+
+OriginalOrcaOA retains P minus one members after an epoch in MEALPY
+3.2.0. Use a nonnegative radius and ``p_percent * pop_size >= 1``
+so later sampling stays within the live population. OriginalSquirrelSA
+requires ``2 <= n_food_sources <= pop_size - 3`` for its sampling ranges.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 

@@ -63,6 +63,14 @@ class MealpyAdapter(OptimizerAdapter):
             and optimizer.accepted_rate * optimizer.pop_size < 1
         ):
             raise ValueError("OriginalCA needs accepted_rate * pop_size >= 1 to update beliefs")
+        if type(optimizer) is mealpy.ORCA.OriginalOrcaOA and (
+            optimizer.n_removes < 1 or optimizer.R0 < 0
+        ):
+            raise ValueError("OriginalOrcaOA needs p_percent * pop_size >= 1 and R0 >= 0")
+        if type(optimizer) is mealpy.SquirrelSA.OriginalSquirrelSA and not (
+            2 <= optimizer.n_food_sources <= optimizer.pop_size - 3
+        ):
+            raise ValueError("OriginalSquirrelSA needs 2 <= n_food_sources <= pop_size - 3")
         self.prototype = optimizer
         self.model = None
         self.best = None

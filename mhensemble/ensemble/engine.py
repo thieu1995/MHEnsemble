@@ -60,6 +60,7 @@ class Engine:
         amount = min(amount, r.budget.remaining, self.limits[name] - before)
         if amount <= 0:
             return 0
+        completed = 0
         if not self.stateful:
             pop = r.population.get(name)
             r.search(name, amount, pop or None)
@@ -75,12 +76,18 @@ class Engine:
                         save_population=r.config.save_population,
                     )
                 if epochs is not None:
-                    adapter.run_steps(epochs)
+                    completed = adapter.run_steps(epochs)
                 else:
                     while r.count(name) - before < amount and adapter.step():
-                        continue
+                        completed += 1
                 r.observe(name, adapter.get_population())
-        if r.count(name) == before and name not in r.failed and not r.budget.reason:
+        # Pairwise selection can finish an epoch without proposing a trial on ties.
+        if (
+            not completed
+            and r.count(name) == before
+            and name not in r.failed
+            and not r.budget.reason
+        ):
             raise RuntimeError(f"{name} made no evaluations in a scheduled interval")
         return r.count(name) - before
 

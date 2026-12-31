@@ -289,7 +289,26 @@ MEMORY_SWARMS = (
     m.SSpiderA.DevSSpiderA,
 )
 
+SCHEDULED_SWARMS = (
+    m.BeesA.OriginalBeesA,
+    m.BeesA.ProbBeesA,
+    m.EPC.DevEPC,
+    m.FOX.DevFOX,
+    m.FOX.OriginalFOX,
+    m.HBA.OriginalHBA,
+    m.MPA.OriginalMPA,
+    m.NWOA.OriginalNWOA,
+    m.OFA.OriginalOFA,
+    m.ORCA.OriginalOrcaOA,
+    m.SCSO.OriginalSCSO,
+    m.SeaHO.OriginalSeaHO,
+    m.SquirrelSA.OriginalSquirrelSA,
+    m.TSO.OriginalTSO,
+    m.WSO.OriginalWSO,
+)
+
 STATEFUL_CLASSES = (
+    *SCHEDULED_SWARMS,
     *MEMORY_SWARMS,
     *MULTIPHASE_SWARMS,
     *POPULATION_SWARMS,
@@ -344,6 +363,14 @@ EPOCH_STATE = MappingProxyType(
         m.MShOA.OriginalMShOA: ("polarization",),
         m.MShOA.DevMShOA: ("pti",),
         m.SRSR.OriginalSRSR: ("SIF", "sigma_temp"),
+        m.BeesA.OriginalBeesA: ("dyn_radius",),
+        m.BeesA.ProbBeesA: ("dyn_radius",),
+        m.FOX.OriginalFOX: ("mint",),
+        m.FOX.DevFOX: ("mint",),
+        m.NWOA.OriginalNWOA: ("prey_energy",),
+        m.ORCA.OriginalOrcaOA: ("R",),
+        m.EPC.DevEPC: ("heat_radiation", "current_mutation_factor"),
+        m.WSO.OriginalWSO: ("v",),
         m.PSO.P_PSO: ("dyn_delta_list", "v_max"),
         m.PSO.C_PSO: ("dyn_lb", "dyn_ub"),
         m.PSO.CL_PSO: ("flags",),

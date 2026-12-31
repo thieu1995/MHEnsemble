@@ -29,6 +29,8 @@ def _swarm_memory(opt: m.Optimizer, i: int, agent: Agent) -> None:
         opt.stagnation_counter[i] = 0
     elif cls is m.BA.DevBA:
         opt.dyn_list_velocity[i] = 0
+    elif cls is m.WSO.OriginalWSO:
+        opt.v[i] = 0
     elif cls is m.DBO.OriginalDBO:
         opt._prev_positions[i] = agent.solution
     elif cls in (m.DMOA.DevDMOA, m.DMOA.OriginalDMOA):

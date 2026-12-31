@@ -199,6 +199,7 @@ def test_verified_black_box(cls, problem):
     final_size = {
         m.SHADE.OriginalL_SHADE: 4,
         m.HC.OriginalHC: 50,
+        m.ORCA.OriginalOrcaOA: 11,
         m.SA.OriginalSA: 2,
         m.SA.GaussianSA: 2,
     }.get(cls, 12)
