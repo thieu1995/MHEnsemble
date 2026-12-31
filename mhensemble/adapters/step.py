@@ -42,6 +42,34 @@ def capabilities(optimizer) -> Capabilities:
     )
 
 
+class _EpochCheckpoint:
+    """Snapshot mutable state without copying an entire optimization history."""
+
+    _tails = ("list_current_best", "list_global_best", "list_current_worst", "list_global_worst")
+
+    def __init__(self, opt: m.Optimizer):
+        keys = ("pop", "g_best", "g_worst", "generator", "rng", *EPOCH_STATE.get(type(opt), ()))
+        # Some fields first appear inside evolve(). Others alias live agents.
+        self.missing = [key for key in keys if not hasattr(opt, key)]
+        state = {k: getattr(opt, k) for k in keys if k not in self.missing}
+        # Intermediate updates with save=False can replace the latest record.
+        tails = {k: getattr(opt.history, k)[-1] for k in self._tails}
+        self.state, self.tails = deepcopy((state, tails))
+        self.variables = [deepcopy(v.generator.bit_generator.state) for v in opt.problem.bounds]
+
+    def restore(self, opt: m.Optimizer) -> None:
+        """Roll back the native generation while retaining measured evaluations."""
+        for key in self.missing:
+            if hasattr(opt, key):
+                delattr(opt, key)
+        for key, value in self.state.items():
+            setattr(opt, key, value)
+        for key, value in self.tails.items():
+            getattr(opt.history, key)[-1] = value
+        for var, state in zip(opt.problem.bounds, self.variables, strict=True):
+            var.generator.bit_generator.state = state
+
+
 class MealpyStepAdapter:
     """Hold one initialized optimizer until termination or reset.
 
@@ -165,25 +193,13 @@ class MealpyStepAdapter:
             or available < 3 * opt.pop_size
             or budget.max_time is not None
         ):
-            keys = ("pop", "g_best", "g_worst", "generator", "rng", *EPOCH_STATE.get(type(opt), ()))
-            # Some native fields are first assigned inside evolve().
-            missing = [key for key in keys if not hasattr(opt, key)]
-            checkpoint = deepcopy({k: getattr(opt, k) for k in keys if k not in missing})
-            variable_states = [
-                deepcopy(v.generator.bit_generator.state) for v in opt.problem.bounds
-            ]
+            checkpoint = _EpochCheckpoint(opt)
         start = perf_counter()
         try:
             opt.evolve(self.epoch + 1)
         except BudgetExhausted:
             if checkpoint is not None:
-                for key in missing:
-                    if hasattr(opt, key):
-                        delattr(opt, key)
-                for key, value in checkpoint.items():
-                    setattr(opt, key, value)
-                for var, state in zip(opt.problem.bounds, variable_states, strict=True):
-                    var.generator.bit_generator.state = state
+                checkpoint.restore(opt)
             opt.nfe_counter = self.get_nfe()
             self.interrupted = True
             return False

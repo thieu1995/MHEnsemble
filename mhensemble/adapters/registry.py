@@ -254,7 +254,18 @@ POPULATION_SWARMS = (
     m.ZOA.OriginalZOA,
 )
 
+MULTIPHASE_SWARMS = (
+    m.AGTO.MGTO,
+    m.AGTO.OriginalAGTO,
+    m.GTO.Matlab101GTO,
+    m.GTO.Matlab102GTO,
+    m.GTO.OriginalGTO,
+    m.MRFO.OriginalMRFO,
+    m.MRFO.WMQIMRFO,
+)
+
 STATEFUL_CLASSES = (
+    *MULTIPHASE_SWARMS,
     *POPULATION_SWARMS,
     *PHYSICS_BASED,
     *MATH_AND_HARMONY,

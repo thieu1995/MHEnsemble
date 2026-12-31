@@ -72,3 +72,11 @@ Count accepted transfers by original source on a shifted objective with heteroge
 
 .. literalinclude:: ../examples/33_swarm_portfolio.py
    :language: python
+
+Multi-phase swarms
+------------------
+
+Interrupt the second phase and compare the exposed population with the best actual observation.
+
+.. literalinclude:: ../examples/34_multiphase.py
+   :language: python

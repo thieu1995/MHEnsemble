@@ -225,6 +225,18 @@ the agent. Sorted variants are reordered after all incoming edges have
 been processed. Several variants generate multiple trials per member.
 A matching epoch count does not imply matching evaluation cost.
 
+Multi-phase swarms
+^^^^^^^^^^^^^^^^^^
+
+``AGTO.MGTO``, ``AGTO.OriginalAGTO``, ``GTO.Matlab101GTO``, ``GTO.Matlab102GTO``,
+``GTO.OriginalGTO``, ``MRFO.OriginalMRFO``, ``MRFO.WMQIMRFO``.
+
+These swarms can update the best and worst history entries inside an
+epoch. On a budget stop the adapter restores the four affected history
+tails, population, random streams and algorithm state. Earlier history
+is not copied. The ledger retains every completed evaluation, including
+any improvement after the checkpoint. An interrupted arm is terminal.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 
