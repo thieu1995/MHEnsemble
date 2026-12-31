@@ -40,3 +40,11 @@ Inspect call counts for four populations of the same nominal size.
 
 .. literalinclude:: ../examples/29_ecosystems.py
    :language: python
+
+Human-based optimizers
+----------------------
+
+Run a maximization problem on a star with four different search mechanisms.
+
+.. literalinclude:: ../examples/30_human_based.py
+   :language: python

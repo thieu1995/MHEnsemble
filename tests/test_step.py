@@ -29,11 +29,12 @@ def test_native_equivalence(cls, problem, direction):
     for a, b in zip(native.pop, identity.pop, strict=True):
         np.testing.assert_array_equal(a.solution, b.solution)
         assert a.target.fitness == b.target.fitness
-        for key in ("velocity", "strategy", "win", "step"):
+        for key in ("velocity", "strategy", "win", "step", "damage"):
             if hasattr(a, key):
                 np.testing.assert_array_equal(getattr(a, key), getattr(b, key))
         if hasattr(a, "local_solution"):
             np.testing.assert_array_equal(a.local_solution, b.local_solution)
+        if hasattr(a, "local_target"):
             assert a.local_target.fitness == b.local_target.fitness
     for attr in [
         "starvation",
@@ -41,6 +42,11 @@ def test_native_equivalence(cls, problem, direction):
         "weights",
         "dyn_beta",
         "trials",
+        "wl",
+        "wg",
+        "group_ids",
+        "missionary_indices",
+        "dyn_delta",
         "dyn_pop_size",
         "noise",
         "ps",

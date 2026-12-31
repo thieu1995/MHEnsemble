@@ -7,13 +7,13 @@ from time import perf_counter
 
 import mealpy as m
 import numpy as np
-from mealpy.utils.target import Target
 
 from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, EvaluationBudget, integer
 from ..core.evaluator import ObjectiveEvaluator
 from .base import MealpyAdapter, make_adapter
-from .registry import BOUNDED_EPOCHS, EPOCH_STATE, PARTICLE_SWARMS, STATEFUL_CLASSES
+from .migration import install_migrant
+from .registry import BOUNDED_EPOCHS, EPOCH_STATE, STATEFUL_CLASSES
 
 
 @dataclass(frozen=True)
@@ -274,42 +274,7 @@ class MealpyStepAdapter:
                     break
                 p = ev.last[self.name]
                 opt.nfe_counter += 1
-            agent = opt.generate_empty_agent(p.solution.copy())
-            agent.target = Target(p.fitness)
-            if type(opt) in PARTICLE_SWARMS:
-                agent.local_solution = agent.solution.copy()
-                agent.local_target = agent.target.copy()
-                if type(opt) is m.PSO.CL_PSO:
-                    opt.flags[i] = 0
-                elif type(opt) is m.PSO.P_PSO:
-                    opt.dyn_delta_list[i] = opt.generator.uniform(0, 2 * np.pi)
-                elif type(opt) is m.PSO.C_PSO:
-                    # Enclose a possible new guide before the next bound contraction.
-                    opt.dyn_lb = np.minimum(opt.dyn_lb, agent.solution)
-                    opt.dyn_ub = np.maximum(opt.dyn_ub, agent.solution)
-            if type(opt) is m.ES.CMA_ES:
-                # The next native trial uses the stored step, not the position.
-                agent.step = np.divide(
-                    agent.solution - opt.x_mean,
-                    opt.sigma,
-                    out=np.zeros_like(opt.x_mean),
-                    where=opt.sigma != 0,
-                )
-            if type(opt) is m.ABC.OriginalABC:
-                opt.trials[i] = 0
-            opt.pop[i] = agent
-            if type(opt) is m.AAA.OriginalAAA:
-                opt.starvation[i] = 0
-                fitness = np.array([a.target.fitness for a in opt.pop])
-                initial = opt.calculate_greatness(
-                    np.ones(len(opt.pop)), fitness, opt.problem.minmax
-                )
-                opt.alg_size_matrix[i] = initial[i]
-            if type(opt) is m.GWO.OriginalGWO:
-                # Native GWO maintains a historical three-leader pool.
-                _, opt.leaders, _ = opt.get_special_agents(
-                    [*opt.leaders, agent], n_best=3, minmax=opt.problem.minmax
-                )
+            agent = install_migrant(opt, i, p)
             self._origin[self._key(agent)] = replace(p, provenance=p.provenance + (self.name,))
             installed += 1
         if installed:

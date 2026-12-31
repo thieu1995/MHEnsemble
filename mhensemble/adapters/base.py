@@ -58,6 +58,11 @@ class MealpyAdapter(OptimizerAdapter):
         super().__init__(optimizer.pop_size)
         if type(optimizer) is mealpy.SHADE.DevSHADE and optimizer.pop_size < 10:
             raise ValueError("DevSHADE samples p from [2 / pop_size, 0.2] and needs pop_size >= 10")
+        if (
+            type(optimizer) is mealpy.CA.OriginalCA
+            and optimizer.accepted_rate * optimizer.pop_size < 1
+        ):
+            raise ValueError("OriginalCA needs accepted_rate * pop_size >= 1 to update beliefs")
         self.prototype = optimizer
         self.model = None
         self.best = None

@@ -243,7 +243,7 @@ def test_cross_context_reevaluation(problem, models):
 
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_threaded_restart_compatibility(cls, problem):
-    base = registered_model(cls, 10)
+    base = registered_model(cls, 20)
     independent = mh.IndependentEnsemble([base, base], n_jobs=2, seed=23, max_evaluations=90)
     result = independent.solve(problem)
     verify(result, problem, 90)

@@ -130,6 +130,27 @@ as WHO and AAA can spend many evaluations per generation. Inspect actual
 call counts when setting exchange intervals. TSA uses NumPy's deprecated
 ``fix`` on NumPy 2.6 and can emit a warning.
 
+Human-based optimizers
+^^^^^^^^^^^^^^^^^^^^^^
+
+``BRO.DevBRO``, ``BRO.OriginalBRO``, ``CA.OriginalCA``, ``CHOA.OriginalCHOA``,
+``DOA.OriginalDOA``, ``DRA.OriginalDRA``, ``FBIO.DevFBIO``, ``FBIO.OriginalFBIO``,
+``GSKA.DevGSKA``, ``GSKA.OriginalGSKA``, ``LCO.DevLCO``, ``LCO.ImprovedLCO``,
+``LCO.OriginalLCO``, ``MGOA.OriginalMGOA``, ``QSA.DevQSA``, ``QSA.ImprovedQSA``,
+``QSA.LevyQSA``, ``QSA.OppoQSA``, ``QSA.OriginalQSA``, ``SPBO.DevSPBO``,
+``SPBO.OriginalSPBO``, ``SSDO.OriginalSSDO``, ``TLO.ETLBO``, ``TLO.OriginalTLO``,
+``TOA.OriginalTOA``, ``WarSO.OriginalWarSO``.
+
+DRA preserves community membership and elects representatives again
+after each insertion. WarSO resets the incoming member's weight and
+win counter. BRO initializes damage to zero. SSDO receives a fresh
+velocity and a private copy of the position as local memory.
+
+OriginalCA requires at least one accepted agent per generation
+(``accepted_rate * pop_size >= 1``). The short OriginalGSKA test uses
+``kg=2``. DRA evaluates two trials per epoch in the tested configuration.
+It may reach its epoch limit with budget left over.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 
