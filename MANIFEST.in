@@ -1,0 +1,6 @@
+include CITATION.cff CHANGELOG.md CONTRIBUTING.md RELEASE.md
+recursive-include docs *.rst *.py
+recursive-include examples *.py *.md
+recursive-include benchmarks *.py *.json *.md
+recursive-include tests *.py
+prune docs/_build

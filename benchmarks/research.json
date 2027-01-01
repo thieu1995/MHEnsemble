@@ -1,0 +1,48 @@
+{
+  "functions": [
+    "sphere",
+    "ackley",
+    "rastrigin",
+    "rosenbrock",
+    "griewank",
+    "opfunu_sphere",
+    "cec2014_f1",
+    "cec2017_f1",
+    "gear_ratio"
+  ],
+  "dimensions": [
+    10,
+    30
+  ],
+  "seed": 1977,
+  "runs": 30,
+  "budget": 50000,
+  "ensemble_size": 4,
+  "population": 30,
+  "optimizers": {
+    "DE": {
+      "wf": 0.6,
+      "cr": 0.9
+    }
+  },
+  "portfolio": [
+    "PSO",
+    "DE",
+    "GWO",
+    "WOA"
+  ],
+  "strategies": {
+    "bandit": {
+      "selection_interval": 200
+    },
+    "adaptive": {
+      "allocation_interval": 400
+    },
+    "stacking": {
+      "final_optimizer": "JADE"
+    }
+  },
+  "stride": 100,
+  "workers": 2,
+  "output": "benchmark-results/research"
+}

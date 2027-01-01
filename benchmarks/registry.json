@@ -1,0 +1,21 @@
+{
+  "functions": ["sphere", "ackley"],
+  "dimensions": [5],
+  "seeds": [42, 73],
+  "budget": 240,
+  "ensemble_size": 3,
+  "population": 12,
+  "workers": 1,
+  "methods": [
+    "PSO.CL_PSO", "GWO.OGWO", "CEM.OriginalCEM", "independent", "island", "stacking"
+  ],
+  "portfolio": ["PSO.CL_PSO", "GWO.OGWO", "CEM.OriginalCEM"],
+  "optimizers": {
+    "CEM.OriginalCEM": {"n_best": 4}
+  },
+  "strategies": {
+    "stacking": {"final_optimizer": "ES.LevyES"},
+    "island": {"migration_interval": 1}
+  },
+  "output": "benchmark-results/registry"
+}

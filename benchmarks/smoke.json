@@ -1,0 +1,22 @@
+{
+  "functions": [
+    "sphere",
+    "ackley"
+  ],
+  "dimensions": [
+    5
+  ],
+  "seeds": [
+    42,
+    73
+  ],
+  "budget": 240,
+  "ensemble_size": 3,
+  "population": 12,
+  "workers": 1,
+  "targets": {
+    "sphere": 0.000001,
+    "ackley": 0.000001
+  },
+  "output": "benchmark-results/smoke"
+}

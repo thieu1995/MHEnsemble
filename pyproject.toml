@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mhensemble"
+dynamic = ["version"]
+description = "A unified Python framework for ensemble, cooperative and hybrid metaheuristic optimization with MEALPY"
+readme = "README.md"
+authors = [{name = "Nguyen Van Thieu"}]
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["numpy>=1.23", "mealpy==3.2.0"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.optional-dependencies]
+visualization = ["matplotlib>=3.6", "pandas>=1.5"]
+ml = ["scikit-learn>=1.2"]
+benchmark = ["scipy>=1.9", "opfunu>=1.2", "enoppy>=1.0"]
+docs = ["sphinx>=7", "sphinx-rtd-theme>=2"]
+all = ["mhensemble[visualization,ml,benchmark]"]
+dev = ["mhensemble[all,docs]", "pytest>=7", "pytest-cov>=5", "ruff>=0.9", "build", "twine>=6", "setuptools>=77", "wheel"]
+
+[project.urls]
+Repository = "https://github.com/thieu1995/MHEnsemble"
+Documentation = "https://github.com/thieu1995/MHEnsemble/releases/download/v0.1.0/mhensemble-0.1.0-docs.zip"
+Examples = "https://github.com/thieu1995/MHEnsemble/tree/v0.1.0/examples"
+Issues = "https://github.com/thieu1995/MHEnsemble/issues"
+Changelog = "https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = {attr = "mhensemble._version.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["mhensemble*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["mhensemble"]
+concurrency = ["thread", "multiprocessing"]
+parallel = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]

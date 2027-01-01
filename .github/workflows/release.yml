@@ -1,0 +1,106 @@
+name: Build and release MHEnsemble
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v0.1.0"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MPLBACKEND: Agg
+  OPENBLAS_NUM_THREADS: "1"
+  TQDM_DISABLE: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build source and wheel and validate metadata
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Exercise the wheel outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/mhe"
+          . "$RUNNER_TEMP/mhe/bin/activate"
+          python -m pip install dist/*.whl
+          python -m pip check
+          cp examples/{01_quickstart,38_registered_names,66_parallel_checkpoint,68_curve_fitting}.py "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP"
+          python -I 01_quickstart.py
+          python -I 38_registered_names.py
+          MHE_BACKEND=process python -I 66_parallel_checkpoint.py
+          python -I 68_curve_fitting.py
+          version="$(python -I -c 'from importlib.metadata import version; print(version("mhensemble"))')"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          echo "MHE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Prepare the HTML manual, release notes and checksums
+        run: |
+          . "$RUNNER_TEMP/mhe/bin/activate"
+          python -m pip install sphinx sphinx-rtd-theme
+          python -m sphinx -W -E -b html docs docs/_build/html
+          mkdir release
+          cp dist/*.whl dist/*.tar.gz release/
+          (cd docs/_build/html && zip -qr "$GITHUB_WORKSPACE/release/mhensemble-$MHE_VERSION-docs.zip" .)
+          (cd release && sha256sum *.whl *.tar.gz *.zip > SHA256SUMS)
+          cp RELEASE.md release/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mhensemble-distributions
+          path: release/*
+          if-no-files-found: error
+
+  github-release:
+    needs: build
+    if: github.repository == 'thieu1995/MHEnsemble' && github.event_name == 'push' && github.ref == 'refs/tags/v0.1.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mhensemble-distributions
+      - name: Publish the verified distributions and manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "MHEnsemble $GITHUB_REF_NAME" --notes-file RELEASE.md \
+            *.whl *.tar.gz *.zip SHA256SUMS
+
+  pypi:
+    needs: github-release
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mhensemble-distributions
+      - name: Select the same distribution files as the GitHub release
+        run: |
+          sha256sum --check SHA256SUMS
+          mkdir dist
+          mv *.whl *.tar.gz dist/
+      - name: Publish to PyPI with a short-lived OIDC identity
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

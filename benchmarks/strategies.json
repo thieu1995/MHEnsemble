@@ -1,0 +1,64 @@
+{
+  "functions": [
+    "sphere",
+    "ackley"
+  ],
+  "dimensions": [
+    5
+  ],
+  "seeds": [
+    42,
+    73
+  ],
+  "budget": 240,
+  "population": 12,
+  "ensemble_size": 3,
+  "portfolio": [
+    "PSO",
+    "DE",
+    "GWO"
+  ],
+  "workers": 2,
+  "methods": [
+    "independent",
+    "weighted",
+    "sequential",
+    "stacking",
+    "cooperative",
+    "island",
+    "adaptive",
+    "bandit",
+    "learned"
+  ],
+  "strategies": {
+    "learned": {
+      "selection_interval": 24,
+      "warmup_budget": 24
+    },
+    "adaptive": {
+      "warmup_budget": 24,
+      "allocation_interval": 72
+    },
+    "bandit": {
+      "selection_interval": 24
+    }
+  },
+  "training": {
+    "functions": [
+      "griewank",
+      "rastrigin",
+      "rosenbrock"
+    ],
+    "dimensions": [
+      5
+    ],
+    "seeds": [
+      113,
+      227
+    ],
+    "model_seed": 11,
+    "budget": 240,
+    "trees": 32
+  },
+  "output": "benchmark-results/strategies"
+}
