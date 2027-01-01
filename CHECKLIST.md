@@ -114,17 +114,17 @@ the numerical dependencies and exact registered optimizer classes.
 
 | Check | Observed outcome |
 |---|---|
-| CPython 3.12.13 with extras | 4,935 passed, 0 failed, 0 skipped |
-| CPython 3.10.20 with runtime dependencies and pytest | 4,924 passed, 0 failed, 11 optional tests skipped |
-| Statement coverage | 3,075 of 3,188 statements, 96.46% overall |
-| Coverage by component | Core 95.91%, ensemble 95.64%, budget 97.33%, adapters 98.69% |
-| Coverage with child processes | Process backend 94.26%, asynchronous scheduler 99.10% |
-| Examples | 61 numbered scripts, custom allocation and README quick start succeeded |
+| CPython 3.12.13 with extras | 5,824 passed, 0 failed, 0 skipped |
+| CPython 3.10.20 with runtime dependencies and pytest | 5,813 passed, 0 failed, 11 optional tests skipped |
+| Statement coverage | 3,567 of 3,696 statements, 96.51% overall |
+| Coverage by component | Core 95.84%, ensemble 95.97%, budget 97.53%, adapters 98.55% |
+| Coverage with child processes | Process backend 94.42%, asynchronous scheduler 99.45%, checkpoints 93.05% |
+| Examples | 67 numbered scripts, custom allocation and README quick start succeeded |
 | Local checks | Ruff lint and format, Sphinx with warnings as errors, wheel, sdist and strict Twine checks passed |
-| Installation | Clean wheel with the all extra passed pip check and ran all 63 scripts outside the checkout |
+| Installation | Clean wheel with the all extra passed pip check and ran all 69 scripts outside the checkout |
 
-The full suite recorded 617 warnings and the minimum-dependency run
-recorded 244. MEALPY reports a version change in OriginalSHADE, deprecates
+The full suite recorded 795 warnings and the minimum-dependency run
+recorded 261. MEALPY reports a version change in OriginalSHADE, deprecates
 L_SHADE, uses the deprecated NumPy fix function in TSA and can divide by
 zero in LARO's rank calculation. The Python 3.10 environment also reported
 matrix multiplication warnings in evolution strategies, distribution
@@ -132,8 +132,8 @@ models, LaMCTS, L2SMEA and surrogate utilities.
 The observed objective values remained finite. The minimum-dependency
 run skipped tests for scikit-learn, OPFUNU and ENOPPY.
 The local builds used preinstalled build dependencies with
-`python -m build --no-isolation`. All 32 package Python files in the
-wheel and 165 package, test, example, documentation and benchmark files
+`python -m build --no-isolation`. All 33 package Python files in the
+wheel and 179 package, test, example, documentation and benchmark files
 in the source archive matched their source bytes.
 
 ### Reproducing the release checks
@@ -150,6 +150,12 @@ ruff format --check .
 python -m pytest -q --tb=short --cov=mhensemble --cov-report=term-missing --cov-report=json --cov-fail-under=90
 for script in examples/*.py; do python "$script" || exit 1; done
 MHE_BACKEND=process python examples/60_async_migration.py
+python examples/62_resume_epoch.py
+python examples/63_ensemble_checkpoint.py
+MHE_BACKEND=process python examples/64_reproducible_async.py
+MHE_BACKEND=process python examples/65_replay_async.py
+MHE_BACKEND=process python examples/66_parallel_checkpoint.py
+python examples/67_resume_initialization.py
 MHE_BUDGET=50000 MHE_WORKERS=4 python examples/61_worker_budget_audit.py
 python -m benchmarks.run --config benchmarks/smoke.json
 python -m benchmarks.run --config benchmarks/registry.json
@@ -167,6 +173,15 @@ environment to check package discovery outside the working tree.
 
 ### Measured experiments
 
+- In a separate clean-wheel audit, four islands used DevTPO, JADE,
+  OriginalHHO and OriginalABC on three spawned workers. They maximized
+  a six-dimensional negative shifted Sphere with seed 52, archive
+  sharing and deterministic asynchronous publication. In both stateful
+  and restart mode, a shared external counter measured 317 calls before
+  a pause and 583 new calls after recovery. Each resumed run reproduced
+  its uninterrupted convergence curve, publication schedule, contribution
+  totals and migration events. The stateful run recorded 42 candidate
+  events and the restart run recorded 45.
 - The requested 30-dimensional Sphere configuration with seed 42 used
   50,000 externally counted calls. Source totals were PSO 12,510, DE
   12,510, GWO 12,500 and WOA 12,480. The reported fitness
@@ -194,8 +209,8 @@ environment to check package discovery outside the working tree.
   `benchmark-results/registry/`. Repeating both protocols on the current
   code reproduced the solutions, fitness, convergence, per-source counts
   and contributions in all 88 runs. The latest local outputs are in
-  `benchmark-results/smoke-workers/` and
-  `benchmark-results/registry-workers/`. Two seeds support integration
+  `benchmark-results/smoke-checkpoints-final/` and
+  `benchmark-results/registry-checkpoints-final/`. Two seeds support integration
   checks only and do not establish performance advantages.
 - The all-strategy protocol used Sphere and Ackley at dimension 5 with seeds
   42 and 73. All 36 deployments spent 240 calls each, totaling 8,640.
@@ -203,8 +218,8 @@ environment to check package discovery outside the working tree.
   used 1,440 calls and yielded 42 labeled samples. The fitted selector
   made 28 decisions. Repeating the protocol reproduced all solutions,
   scores, convergence curves, source counts, credits and predictions.
-  Local output is in `benchmark-results/strategies/` and
-  `benchmark-results/strategies-workers/`.
+  Local output is in `benchmark-results/strategies-checkpoints/` and
+  `benchmark-results/strategies-checkpoints-final/`.
 - An additional budget sweep covered 864 runs with PSO and DE across
   all nine strategies, both supported modes, minimization and maximization,
   and 24 caps between 1 and 101. It tested shifted four-dimensional
@@ -225,9 +240,17 @@ environment to check package discovery outside the working tree.
 The GitHub workflows were prepared locally. Remote CI and the large research
 configuration have not been run. Synchronous threading requires thread-safe
 objectives and explicit limits for direct comparison to serial islands.
-Partial epochs preserve measurements and retire the interrupted arm.
-Process workers require picklable problems. The default asynchronous arrival order
-can change the outcome when the operating system schedules workers differently.
+A hard island quota retires the interrupted arm and keeps its measurements.
+Standalone stepping can extend the call cap during initialization or an
+epoch. For ensemble recovery choose the full budget before solving and
+use [explicit pauses](docs/checkpoints.rst). A crash can lose measurements
+since the last periodic snapshot. Concurrent checkpoints require deterministic
+or replayed asynchronous publication. A parallel resume verifies every
+stream before the live pass, which adds computation and worker startup time.
+Process workers require picklable problems. The default asynchronous arrival
+order can change the outcome when the operating system schedules workers
+differently. Use a fixed seed and deterministic publication or replay a
+recorded interval schedule for repeatable results with pure objectives.
 Before publication, check the other Python and platform targets.
 Revisit DS_GWO if a published MEALPY release adds a native update.
 Test more long runs and problem dimensions, especially
