@@ -69,6 +69,7 @@ def _advance(engine: Engine, name: str, amount: int, epochs: int, starts: list |
         engine.live(name),
         engine.completed[name],
         run.metadata.pop("partial_initialization", False),
+        run.last_stop.pop(name, None),
         {key: run.metadata.get(key, {}).pop(name, []) for key in _REPORTS},
     )
 
@@ -268,7 +269,7 @@ class ProcessEngine(Engine):
         if not self.stateful:
             kind = "restart_injection" if starts and self.restart_setup[name] else "solve"
         with run.segment(name, amount, kind):
-            pop, live, completed, partial, reports = self._request(
+            pop, live, completed, partial, stop, reports = self._request(
                 name, "advance", amount, epochs, starts
             )
             self.completed[name] = completed
@@ -280,6 +281,9 @@ class ProcessEngine(Engine):
                 if values:
                     run.metadata.setdefault(key, {}).setdefault(name, []).extend(values)
             run.observe(name, _restore(pop, run.ev.context))
+            if stop is not None:
+                # Forward the native solver's stop through the parent segment as well.
+                raise BudgetExhausted(stop)
         return run.count(name) - before
 
     @contextmanager

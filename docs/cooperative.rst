@@ -40,7 +40,9 @@ Choose ``migration_mode="asynchronous"`` to schedule each island at
 its own epoch or restart boundaries. This works with both threads and
 processes. The migration interval, stagnation and diversity triggers
 apply to the sending island. Each edge carries its latest pending packet
-until the destination becomes idle. See :doc:`island` for dispatch
+until the destination becomes idle. Set ``async_order="deterministic"``
+with a fixed seed and no time limit for repeatable publication order
+while searches run concurrently. See :doc:`island` for dispatch
 order, expiration, evaluation counts and reproducibility.
 
 Interpretation and cost

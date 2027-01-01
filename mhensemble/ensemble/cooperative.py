@@ -33,6 +33,7 @@ class CooperativeEnsemble(IterativeEnsemble):
     island_budgets: Sequence[int] | None = None
     parallel_backend: str = "thread"
     migration_mode: str = "synchronous"
+    async_order: str = "arrival"
     parallel: ClassVar[bool] = True
 
     def validate_parameters(self) -> None:
@@ -43,6 +44,15 @@ class CooperativeEnsemble(IterativeEnsemble):
 
         if self.migration_mode not in ("synchronous", "asynchronous", "sync", "async"):
             raise ValueError("migration_mode must be 'synchronous' or 'asynchronous'")
+        if self.async_order not in ("arrival", "deterministic"):
+            raise ValueError("async_order must be 'arrival' or 'deterministic'")
+        if self.async_order != "arrival":
+            if self.migration_mode not in ("asynchronous", "async"):
+                raise ValueError("async_order requires asynchronous migration")
+            if self.seed is None or self.max_time is not None:
+                raise ValueError(
+                    "Ordered asynchronous runs require an explicit seed and max_time=None"
+                )
 
     def _packet(self, run: Run, source: str, cycle: int, trigger: str) -> MigrationPacket | None:
         """Select a frozen snapshot on the coordinator after the source has stopped writing."""
@@ -56,7 +66,7 @@ class CooperativeEnsemble(IterativeEnsemble):
         points = select_migrants(pop, self.migration_size, self.selection, run.ev.sign, run.rng)
         if not points:
             return None
-        return MigrationPacket(source, tuple(points), cycle, trigger, run.budget.nfe)
+        return MigrationPacket(source, tuple(points), cycle, trigger, run.ev.visible_nfe)
 
     def _migrate(self, engine: Engine, edges: np.ndarray, cycle: int, trigger: str) -> None:
         r = engine.run
@@ -86,6 +96,8 @@ class CooperativeEnsemble(IterativeEnsemble):
         for packet in packets:
             source = packet.source
             for point in packet.points:
+                if self.async_order != "arrival" and engine.stateful and not engine.eligible(dest):
+                    return
                 if not available or run.budget.reason or dest in run.failed:
                     return
                 idx = replacement_index(
@@ -114,7 +126,7 @@ class CooperativeEnsemble(IterativeEnsemble):
                 if run.ev.record:
                     event = dict(
                         cycle=packet.cycle,
-                        nfe=run.budget.nfe,
+                        nfe=run.ev.visible_nfe,
                         source=source,
                         destination=dest,
                         origin=point.source,

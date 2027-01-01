@@ -92,6 +92,9 @@ and step semantics separate. No publication or remote changes.
 - [x] Compare [file recovery](examples/63_ensemble_checkpoint.py) with
   uninterrupted runs across all nine ensembles and both modes, including
   initialization, repeat pauses and reopening in a new interpreter.
+- [x] Verify [deterministic asynchronous publication](examples/64_reproducible_async.py)
+  with reversed worker latency, stateful and restart searches, both
+  parallel backends, reevaluation, partial intervals and local triggers.
 
 ## Local verification for 0.1.0
 
@@ -214,7 +217,7 @@ The GitHub workflows were prepared locally. Remote CI and the large research
 configuration have not been run. Synchronous threading requires thread-safe
 objectives and explicit limits for direct comparison to serial islands.
 Partial epochs preserve measurements and retire the interrupted arm.
-Process workers require picklable problems. Concurrent asynchronous exchange
+Process workers require picklable problems. The default asynchronous arrival order
 can change the outcome when the operating system schedules workers differently.
 Before publication, check the other Python and platform targets.
 Revisit DS_GWO if a published MEALPY release adds a native update.

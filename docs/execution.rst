@@ -185,7 +185,11 @@ mode. Set native BLAS thread limits externally when needed. Use a thread-safe
 objective, repair and validation function. Thread completion order affects
 the history, credits and timings. Fixed quotas support reproducibility
 for deterministic independent and synchronous searches without time limits.
-Asynchronous migration depends on completion order even at fixed quotas. Equal archive scores use
+For asynchronous exchange, choose ``async_order="deterministic"`` to
+publish observations by a repeatable interval schedule and reproduce
+histories and credits. The default ``"arrival"`` order depends on worker
+latency even at fixed quotas. See :doc:`island` for the timing trade-off.
+Equal archive scores use
 source name, then arrival within a source. Overlapping, non-transitive
 tolerance neighborhoods can still depend on arrival order. For exact
 deduplication set ``archive_tolerance=0``. Threads cannot accelerate

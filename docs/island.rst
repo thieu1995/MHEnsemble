@@ -108,16 +108,55 @@ even when ``save_history=False``.
 
 For asynchronous events ``cycle`` and ``source_cycle`` give the sender's
 local count, and ``destination_cycle`` gives the recipient's count
-before the next interval. ``sent_nfe`` and ``nfe`` are the global calls
+before the next interval. In the default ``async_order="arrival"`` mode,
+``sent_nfe`` and ``nfe`` are the global calls
 claimed by send and delivery time, respectively. Calls already in flight
 can finish later. A seed determines native random streams. Concurrent
 completion order changes which snapshots survive, when RNG draws are
 used and potentially the final solution. Report worker count, backend,
-mode, quotas and repeated runs. For direct comparison of fixed
-trajectories use synchronous migration and deterministic objectives.
+mode, quotas and repeated runs.
 
 .. literalinclude:: ../examples/60_async_migration.py
    :language: python
 
 To run the same example using spawned workers in a POSIX shell, use
 ``MHE_BACKEND=process python examples/60_async_migration.py``.
+
+Deterministic asynchronous publication
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Set ``async_order="deterministic"`` on either ensemble with an explicit
+seed and ``max_time=None``. This policy lets optimizers execute concurrently
+and publish one interval at a time without a round barrier. For example,
+a small population can initialize and publish two completed epochs while
+a larger population is still waiting to publish its initialization.
+
+Each worker has a logical clock in objective calls. On dispatch, estimate
+the next interval by the nominal initialization cost, the previous epoch
+cost (initially population size), or the restart slice, clipped to the
+remaining quota. Select the earliest projected finish and break ties by
+worker index. Wait only for that interval, advance the clock by actual
+usage (at least one tick), then publish and reschedule the worker. Fresh
+measurements at delivery also advance its clock. Workers retain the same
+round-robin ownership as in arrival mode.
+
+The coordinator reserves calls immediately and buffers completed trials
+privately for each in-flight interval. At publication it applies the
+observations in local order to the archive, credits, histories and shared
+incumbent. A partial epoch contributes all measured points. Failed
+invocations consume a slot. Migration happens only between intervals.
+The ``nfe`` and ``sent_nfe`` axes now count published calls. They may lag the
+physical invocation count until the last interval is published. With
+history enabled, ``metadata["asynchronous"]["schedule"]`` lists optimizer
+names in publication order, including initialization and partial slices.
+
+Use identical effective worker counts, quotas, configurations, software
+versions, deterministic objectives and repeatable callbacks. Keep
+decisions independent of elapsed time, process IDs, concurrency and
+external mutable state. Timing, physical invocation order and worker IDs
+still vary. Waiting for a designated interval can cost throughput.
+Additional memory is proportional to the trial vectors in one outstanding
+interval per worker, even with history off.
+
+.. literalinclude:: ../examples/64_reproducible_async.py
+   :language: python

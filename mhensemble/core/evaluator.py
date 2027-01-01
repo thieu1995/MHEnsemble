@@ -64,7 +64,43 @@ class ObjectiveEvaluator:
         self.context = object()
         self._lock = Lock()
         self._completed = Counter()
+        self._published = 0
         self.journal: CheckpointJournal | None = None
+        self._pending: dict[str, list[Candidate | None]] = {}
+        self._ordered = False
+
+    @property
+    def visible_nfe(self) -> int:
+        """Return the logical index visible to coordination and history consumers."""
+        return self._published if self._ordered else self.budget.nfe
+
+    def begin_interval(self, name: str) -> None:
+        """Keep a concurrent interval private until its publication boundary."""
+        with self._lock:
+            self._ordered = True
+            self._pending[name] = []
+
+    def publish_interval(self, name: str) -> None:
+        """Commit one idle worker's observations in local measurement order."""
+        with self._lock:
+            entries = self._pending.pop(name)
+        for point in entries:
+            if point is None:
+                self.record_failure(name)
+            else:
+                self.record_observation(
+                    name, point.nfe, point.solution, point.fitness, point.provenance
+                )
+
+    def source_best(self, name: str) -> Candidate | None:
+        """Read the local incumbent including unpublished trials of this worker."""
+        best = self.bests.get(name)
+        for point in self._pending.get(name, ()):
+            if point is not None and (
+                best is None or self.sign * point.fitness < self.sign * best.fitness
+            ):
+                best = point
+        return best
 
     def register(self, name: str) -> None:
         """Register a distinct origin before execution."""
@@ -132,7 +168,11 @@ class ObjectiveEvaluator:
     def record_failure(self, name: str) -> None:
         """Count a failed invocation in completion order without producing an incumbent."""
         with self._lock:
-            self._completed[name] += 1
+            if name in self._pending:
+                self._pending[name].append(None)
+            else:
+                self._completed[name] += 1
+                self._published += 1
 
     def record_observation(
         self,
@@ -145,6 +185,15 @@ class ObjectiveEvaluator:
     ) -> None:
         """Commit a completed local or worker observation to its reserved call."""
         with self._lock:
+            if name in self._pending:
+                # Binding uses this repaired point immediately. Global effects wait
+                # for the coordinator, while the actual call has already been charged.
+                point = Candidate(x, fit, name, provenance=provenance, context=self.context)
+                self.last[name] = point
+                self._pending[name].append(point)
+                return
+            if self._ordered:
+                call = self.visible_nfe + 1
             point = Candidate(x, fit, name, call, self.budget.elapsed, provenance, self.context)
             self.register(name)
             self.last[name] = point
@@ -153,6 +202,7 @@ class ObjectiveEvaluator:
             self.first.setdefault(name, fit)
             self.archive.add(point)
             self._completed[name] += 1
+            self._published += 1
             local = self.bests.get(name)
             if local is None or self.sign * fit < self.sign * local.fitness:
                 self.bests[name] = point
@@ -175,7 +225,7 @@ class ObjectiveEvaluator:
                 self.best = point
             if self.record:
                 # Index by completion at the coordinator, independently of claim order.
-                index = sum(self._completed.values())
+                index = self._published
                 self.history.global_best.append(
                     dict(
                         nfe=index,

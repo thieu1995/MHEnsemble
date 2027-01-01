@@ -8,6 +8,7 @@ import numpy as np
 
 from ..core.archive import Candidate
 from ..core.base import diversity
+from ..core.checkpoint import CheckpointPause
 from ..migration import MigrationPacket
 from .engine import Engine
 
@@ -41,6 +42,28 @@ class AsynchronousMigration:
                 self.queues[engine.slots[name]].append(name)
         self.done: SimpleQueue[Future] = SimpleQueue()
         self.running: dict[Future, tuple[str, bool, Candidate | None]] = {}
+        self.order = self.policy.async_order
+        self.clock = [0] * run.workers
+        self.predicted: dict[str, int] = {}
+        self.due: dict[Future, tuple[int, int]] = {}
+        self.schedule: list[str] = []
+
+    def _estimate(self, name: str, initialize: bool) -> int:
+        """Estimate the next local cost in calls, independent of wall-clock latency."""
+        size = self.run.adapters[name].pop_size
+        if initialize:
+            estimate = self.engine.initial[name]
+        elif self.engine.stateful:
+            estimate = self.predicted.get(name, size)
+        else:
+            estimate = size * (self.interval + 1) + self.engine.restart_setup[name]
+        return max(1, min(estimate, self.engine.limits[name] - self.run.count(name)))
+
+    def _next(self) -> Future:
+        """Choose a publication boundary while all dispatched workers can execute."""
+        if self.order == "deterministic":
+            return min(self.due, key=self.due.__getitem__)
+        return self.done.get()
 
     def _retire(self, name: str) -> None:
         """Drop pending messages when no further interval can start."""
@@ -67,7 +90,7 @@ class AsynchronousMigration:
     def _publish(self, name: str, before: Candidate | None) -> None:
         """Keep the most recent snapshot on each edge to avoid unbounded queues."""
         self.cycles[name] += 1
-        if self.run.budget.reason:
+        if self.run.ev.visible_nfe >= self.run.budget.limit or self.run.budget.reason == "max_time":
             return
         trigger = self._trigger(name, before)
         if trigger is None:
@@ -106,29 +129,53 @@ class AsynchronousMigration:
             name = queue.popleft()
             initialize = name in self.initializing
             if not initialize and self.engine.eligible(name):
+                previous = self.run.count(name)
                 self._deliver(name)
+                self.clock[slot] += self.run.count(name) - previous
             if not self.engine.eligible(name):
                 self._retire(name)
                 continue
             before = self.run.ev.bests.get(name)
+            if self.order != "arrival":
+                self.run.begin_interval(name)
+            if self.order == "deterministic":
+                # Compute before submitting. The worker can start charging immediately.
+                due = self.clock[slot] + self._estimate(name, initialize)
             future = pool.submit(self.engine.advance_island, name, self.interval, initialize)
             self.running[future] = (name, initialize, before)
-            future.add_done_callback(self.done.put)
+            if self.order == "deterministic":
+                self.due[future] = (due, slot)
+            else:
+                future.add_done_callback(self.done.put)
             return
 
     def execute(self, pool: ThreadPoolExecutor) -> None:
-        """Reschedule the worker that finished without waiting for its peers."""
+        """Publish and reschedule one worker at a time without a global barrier."""
         for slot in range(len(self.queues)):
             self._dispatch(pool, slot)
         while self.running:
-            future = self.done.get()
+            future = self._next()
             name, initialized, before = self.running.pop(future)
-            future.result()
+            slot = self.engine.slots[name]
+            try:
+                used = future.result()
+            except CheckpointPause:
+                if self.order != "arrival":
+                    self.run.publish_interval(name, partial=True)
+                raise
+            if self.order == "deterministic":
+                del self.due[future]
+                self.clock[slot] += max(1, used)
+                if not initialized:
+                    self.predicted[name] = max(1, used)
+            if self.order != "arrival":
+                self.run.publish_interval(name)
+                if self.run.ev.record:
+                    self.schedule.append(name)
             if initialized:
                 self.initializing.discard(name)
             elif self.engine.completed[name]:
                 self._publish(name, before)
-            slot = self.engine.slots[name]
             if self.engine.eligible(name):
                 self.queues[slot].append(name)
             else:
@@ -136,4 +183,7 @@ class AsynchronousMigration:
             self._dispatch(pool, slot)
         for name in tuple(self.open):
             self._retire(name)
-        self.run.metadata["asynchronous"] = dict(self.stats, cycles=self.cycles)
+        metadata = dict(self.stats, cycles=self.cycles, order=self.order)
+        if self.order != "arrival" and self.run.ev.record:
+            metadata["schedule"] = self.schedule
+        self.run.metadata["asynchronous"] = metadata

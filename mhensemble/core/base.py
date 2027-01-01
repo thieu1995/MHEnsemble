@@ -74,6 +74,8 @@ class Run:
             )
         }
         self.population: dict[str, list[Candidate]] = {}
+        self._intervals: dict[str, list[dict]] = {}
+        self.last_stop: dict[str, str | None] = {}
         self.times = {}
         self.failed = set()
         self.workers = min(config.n_jobs, os.cpu_count() or 1, len(adapters))
@@ -160,16 +162,35 @@ class Run:
         """Read successful base observations in specification order after a barrier."""
         return [self.ev.bests[k] for k in self.names if k in self.ev.bests]
 
+    def begin_interval(self, name: str) -> None:
+        """Defer result and population history until this worker publishes."""
+        self._intervals[name] = []
+        self.ev.begin_interval(name)
+
+    def publish_interval(self, name: str, *, partial: bool = False) -> None:
+        """Expose one completed interval to the migration policy and event log."""
+        self.ev.publish_interval(name)
+        for allocation in self._intervals.pop(name):
+            allocation["nfe"] = self.ev.visible_nfe
+            if allocation["stop"] in ("allocation", "max_evaluations"):
+                # Other in-flight calls can exhaust the physical budget sooner.
+                allocation["stop"] = (
+                    "max_evaluations" if self.ev.visible_nfe == self.budget.limit else "allocation"
+                )
+            self.history.allocations.append(allocation)
+        if not partial and name not in self.failed and name in self.population:
+            self.observe(name, self.population[name])
+
     def observe(self, name: str, pop: list[Candidate]) -> None:
         self.population[name] = pop
-        if pop and self.ev.record:
+        if pop and self.ev.record and name not in self._intervals:
             self.history.diversity.append(
-                dict(nfe=self.budget.nfe, source=name, diversity=diversity(pop))
+                dict(nfe=self.ev.visible_nfe, source=name, diversity=diversity(pop))
             )
             if self.config.save_population:
                 self.history.populations.append(
                     dict(
-                        nfe=self.budget.nfe,
+                        nfe=self.ev.visible_nfe,
                         source=name,
                         population=np.array([p.solution for p in pop]),
                     )
@@ -195,12 +216,13 @@ class Run:
             logger.warning("Disabling %s after %s", name, exc)
             stop = "error"
         finally:
+            self.last_stop[name] = stop
             self.times[name] += perf_counter() - start
             if self.ev.record:
-                self.history.allocations.append(
+                self._intervals.get(name, self.history.allocations).append(
                     dict(
                         source=name,
-                        nfe=self.budget.nfe,
+                        nfe=self.ev.visible_nfe,
                         requested=requested,
                         used=self.count(name) - before,
                         kind=kind,
@@ -284,9 +306,10 @@ class Run:
                 replace(p, solution=repair(self.problem, transform(p.solution), generated=True))
                 for p in pop
             ]
-        fallback = stage.best if stage is not None else self.ev.bests.get(name)
-        if not pop and fallback is not None:
-            pop = [fallback]
+        if not pop:
+            fallback = stage.best if stage is not None else self.ev.source_best(name)
+            if fallback is not None:
+                pop = [fallback]
         self.observe(name, pop)
         history = step.model.history if stepped else backend.history
         if history is not None and self.config.save_history:
