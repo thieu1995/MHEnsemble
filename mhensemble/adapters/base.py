@@ -138,10 +138,11 @@ class MealpyAdapter(OptimizerAdapter):
         return self.prototype._new_with_parameters({})
 
     def configuration(self) -> dict:
-        return dict(
-            optimizer=type(self.prototype).__name__,
-            params={**self.prototype._init_kwargs, **self.prototype.get_parameters()},
-        )
+        params = {**self.prototype._init_kwargs, **self.prototype.get_parameters()}
+        if type(self.prototype) is mealpy.PO.OriginalPO:
+            # MEALPY records the expanded square, but its constructor accepts n.
+            params["pop_size"] = self.prototype.pop_n
+        return dict(optimizer=type(self.prototype).__name__, params=params)
 
     def prepare_starts(self, problem: mealpy.Problem, starting_solutions, seed: int | None):
         """Repair PSO positions before MEALPY copies them into personal memory.

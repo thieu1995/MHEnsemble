@@ -51,7 +51,12 @@ def registered_model(cls, epoch=5):
 
     if cls is m.CRO.OCRO:
         epoch = max(4, epoch)
+    if cls is m.CHIO.OriginalCHIO:
+        return cls(epoch=epoch, pop_size=20, max_age=1)
+    if cls is m.PO.OriginalPO:
+        return cls(epoch=epoch, pop_size=4)
     overrides = {
+        m.CHIO.DevCHIO: dict(max_age=1),
         m.EfficientGO.OriginalEfficientGO: dict(inner_evals=32),
         m.SACCEAMII.OriginalSACCEAMII: dict(group_size=2, inner_epoch=2),
         m.L2SMEA.OriginalL2SMEA: dict(n_lines=3, inner_epoch=2),

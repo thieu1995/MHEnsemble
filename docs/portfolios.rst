@@ -136,3 +136,11 @@ Inspect automatic design sizes and count native measurements across three island
 
 .. literalinclude:: ../examples/43_surrogate_islands.py
    :language: python
+
+Elections, heaps, local memories and indexed swarms
+---------------------------------------------------
+
+Use different native population sizes for elections, clusters, heaps and swarms.
+
+.. literalinclude:: ../examples/44_social_islands.py
+   :language: python

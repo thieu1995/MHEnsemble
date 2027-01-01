@@ -23,3 +23,4 @@
 - Add stateful support for 9 classes in cooperative subspaces and incremental swarms.
 - Add stateful support for 31 classes in distribution adaptation and single-parent strategies.
 - Add stateful support for 7 classes in dimension-dependent designs and surrogate populations.
+- Add stateful support for 22 classes in elections, heaps, local memories and indexed swarms.

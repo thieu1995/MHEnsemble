@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 328 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 350 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 73 classes have no stateful registration. The read-only
+The other 51 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -385,14 +385,35 @@ discover interacting variables and seed group models. Its design size is a
 lower bound. Checkpoints include these growing archives and can be expensive.
 Use small inner search budgets for quick experiments.
 
+Elections, heaps, local memories and indexed swarms
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``AFT.OriginalAFT``, ``CCO.OriginalCCO``, ``CDDO.OriginalCDDO``, ``CHIO.DevCHIO``,
+``CHIO.OriginalCHIO``, ``CO.OriginalCO``, ``ChameleonSA.IChameleonSA``,
+``ChameleonSA.OriginalChameleonSA``, ``DSO.OriginalDSO``, ``FFA.OriginalFFA``,
+``FOA.DevFOA``, ``FOA.OriginalFOA``, ``FOA.WhaleFOA``, ``GCO.DevGCO``,
+``GCO.OriginalGCO``, ``GJA.OriginalGJA``, ``GRSA.OriginalGRSA``,
+``HBO.OriginalHBO``, ``ILA.OriginalILA``, ``PO.OriginalPO``, ``PSS.OriginalPSS``,
+``TS.OriginalTS``.
+
+PO interprets constructor size n as an n by n election grid. Migration
+refreshes historical positions, party leaders and constituency winners.
+HBO rebuilds its heap. ILA retains group assignments until its next native
+clustering phase and refreshes expert measurements. CHIO keeps the cohort
+and resets age. Native OriginalCHIO can fail if a required cohort becomes
+empty, especially in small populations. Use sufficiently large populations
+or DevCHIO. TS keeps its limited tabu window, FFA appends historical guides
+and PSS always generates its own grid. PSS rejects explicit starting rows
+and restart transfer, while allowing migration after initialization.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 
 Tests exercise black-box population extraction and independent outer threads.
 Explicit starts and restarted islands are tested when supported. The exceptions
 above reject unsupported transfers before starting a search.
-The equivalence test uses a four-dimensional Sphere, seed 32, 12 agents
-and five epochs for minimization and maximization. Exact classes are
+The equivalence test uses a four-dimensional Sphere, seed 32, normally 12
+agents (see the class overrides in ``tests/conftest.py``) and five epochs for minimization and maximization. Exact classes are
 checked. Tests compare every trial vector and objective value in order.
 Each class also exchanges two migrants in both directions with a DE island
 on a shifted quadratic with unequal coordinate bounds. An additional test
@@ -405,7 +426,8 @@ The reconstruction helper ``_new_with_parameters`` is release-specific.
 Recheck it and the full lifecycle before lifting the dependency pin.
 
 When a black-box search stops mid-generation, the population exported by
-OriginalTWO, EnhancedTWO, MLFA_GD, ICA, SSpiderO and unverified classes can consist of
+OriginalTWO, EnhancedTWO, MLFA_GD, ICA, SSpiderO, PO, both ChameleonSA
+variants, DSO and unverified classes can consist of
 completed observations. See :doc:`execution` for the exact rule and its
 metadata. Under some inputs LARO issues a divide-by-zero warning in its
 native rank calculation. The observed trial values remained finite in

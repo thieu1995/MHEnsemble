@@ -52,7 +52,9 @@ Interrupted black-box transfers
 Some native solvers write a new position before its objective call.
 If a budget stops that call, the old target can still be attached to
 the new position. For ``TWO.OriginalTWO``, ``TWO.EnhancedTWO``,
-``FFA.MLFA_GD``, ``ICA.OriginalICA``, ``SSpiderO.OriginalSSpiderO`` and classes outside the verified registry, an interrupted
+``FFA.MLFA_GD``, ``ICA.OriginalICA``, ``SSpiderO.OriginalSSpiderO``,
+``PO.OriginalPO``, both ChameleonSA variants, ``DSO.OriginalDSO`` and classes
+outside the verified registry, an interrupted
 black-box solve exports the best completed observation from that solve,
 then the most recent other observations up to its population size.
 These are measured trials and can include rejected proposals. A completed

@@ -392,7 +392,33 @@ DESIGN_SEARCHES = (
     m.SAMSO.OriginalSAMSO,
 )
 
+SOCIAL_SEARCHES = (
+    m.AFT.OriginalAFT,
+    m.CCO.OriginalCCO,
+    m.CDDO.OriginalCDDO,
+    m.CHIO.DevCHIO,
+    m.CHIO.OriginalCHIO,
+    m.CO.OriginalCO,
+    m.ChameleonSA.IChameleonSA,
+    m.ChameleonSA.OriginalChameleonSA,
+    m.DSO.OriginalDSO,
+    m.FFA.OriginalFFA,
+    m.FOA.DevFOA,
+    m.FOA.OriginalFOA,
+    m.FOA.WhaleFOA,
+    m.GCO.DevGCO,
+    m.GCO.OriginalGCO,
+    m.GJA.OriginalGJA,
+    m.GRSA.OriginalGRSA,
+    m.HBO.OriginalHBO,
+    m.ILA.OriginalILA,
+    m.PO.OriginalPO,
+    m.PSS.OriginalPSS,
+    m.TS.OriginalTS,
+)
+
 STATEFUL_CLASSES = (
+    *SOCIAL_SEARCHES,
     *DESIGN_SEARCHES,
     *DISTRIBUTION_STRATEGIES,
     *COEVOLUTION,
@@ -412,6 +438,7 @@ STATEFUL_CLASSES = (
 )
 
 DYNAMIC_STATE = (
+    *SOCIAL_SEARCHES,
     *DESIGN_SEARCHES,
     *DISTRIBUTION_STRATEGIES,
     *COEVOLUTION,
@@ -424,8 +451,12 @@ STATEFUL_BY_NAME = MappingProxyType(
 
 # These solvers write positions before calling the objective. A budget stop
 # between those writes can leave native fitness attached to a different point.
-NATIVE_STARTS_ONLY = (m.TPO.DevTPO, m.CLCO.OriginalCLCO)
+NATIVE_STARTS_ONLY = (m.PSS.OriginalPSS, m.TPO.DevTPO, m.CLCO.OriginalCLCO)
 IN_PLACE_TRIALS = (
+    m.PO.OriginalPO,
+    m.ChameleonSA.OriginalChameleonSA,
+    m.ChameleonSA.IChameleonSA,
+    m.DSO.OriginalDSO,
     m.ICA.OriginalICA,
     m.SSpiderO.OriginalSSpiderO,
     m.TWO.OriginalTWO,

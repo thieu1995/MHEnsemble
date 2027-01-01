@@ -14,8 +14,10 @@ from .registry import (
     DISTRIBUTION_STRATEGIES,
     GROUPED_SEARCHES,
     PARTICLE_SWARMS,
+    SOCIAL_SEARCHES,
     STRUCTURED_POPULATIONS,
 )
+from .social import refresh_social
 
 
 def sort_recipients(opt: m.Optimizer, ordered: list[Agent] | None = None) -> None:
@@ -103,6 +105,8 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
         replace_group_member(opt, i, agent)
     previous = opt.pop[i]
     opt.pop[i] = agent
+    if type(opt) in SOCIAL_SEARCHES:
+        refresh_social(opt, i, agent)
     if type(opt) in STRUCTURED_POPULATIONS:
         refresh_population(opt, i, previous, agent)
     if type(opt) is m.AAA.OriginalAAA:

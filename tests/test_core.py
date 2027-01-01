@@ -212,6 +212,8 @@ def test_verified_black_box(cls, problem):
         m.SA.GaussianSA: 2,
         m.SARO.DevSARO: 24,
         m.SARO.OriginalSARO: 24,
+        m.FFA.OriginalFFA: adapter.pop_size + source.epoch,
+        m.TS.OriginalTS: source.epoch + 1,
         m.IPSO.OriginalIPSO: 1 + source.epoch,
     }.get(cls, adapter.pop_size)
     assert (
