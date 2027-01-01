@@ -1,0 +1,298 @@
+"""Persistent spawned island workers with call-by-call coordinator accounting."""
+
+from contextlib import ExitStack, contextmanager
+from dataclasses import replace
+from multiprocessing import get_context
+from multiprocessing.connection import Connection
+from pickle import PicklingError
+from threading import Lock
+from traceback import format_exc
+
+from ..adapters import MealpyAdapter
+from ..core.archive import Candidate
+from ..core.base import Run, WorkerLostError
+from ..core.budget import BudgetExhausted, EvaluationBudget
+from ..core.evaluator import ObjectiveEvaluator
+from .engine import Engine
+
+
+class _WorkerBudget(EvaluationBudget):
+    """Keep local source counts, asking the parent before every objective invocation."""
+
+    def __init__(self, link: Connection, config, start: float):
+        super().__init__(config.max_evaluations, config.max_time)
+        self.start = start
+        self.link = link
+
+    def claim(self, source: str, ceiling: int | None = None) -> int:
+        self.link.send(("claim", (source, ceiling)))
+        ticket = self.link.recv()
+        if isinstance(ticket, str):
+            raise BudgetExhausted(ticket)
+        self.nfe += 1
+        self.counts[source] += 1
+        return ticket
+
+
+class _WorkerEvaluator(ObjectiveEvaluator):
+    """Stream measurements immediately, even when an epoch ends prematurely."""
+
+    def __init__(self, problem, budget: _WorkerBudget):
+        super().__init__(problem, budget, archive_size=1, save_history=False)
+        self.link = budget.link
+
+    def record_observation(self, name, call, x, fit, provenance, stage=None) -> None:
+        self.link.send(("observation", (call, x, fit, provenance)))
+        super().record_observation(name, call, x, fit, provenance, stage)
+
+    def record_failure(self, name: str) -> None:
+        self.link.send(("failure", None))
+        super().record_failure(name)
+
+
+def _restore(points: list[Candidate], context: object) -> list[Candidate]:
+    """Rebind trusted snapshots from this run and restore read-only array flags."""
+    return [replace(p, context=context) for p in points]
+
+
+_REPORTS = ("seeds", "native_convergence", "interrupted_transfers", "native_transfers")
+
+
+def _advance(engine: Engine, name: str, amount: int, epochs: int, starts: list | None):
+    run = engine.run
+    if starts:
+        run.population[name] = _restore(starts, run.ev.context)
+    run.metadata["seeds"][name] = []
+    engine.advance(name, amount, epochs=epochs)
+    return (
+        run.population.get(name, []),
+        engine.live(name),
+        run.metadata.pop("partial_initialization", False),
+        {key: run.metadata.get(key, {}).pop(name, []) for key in _REPORTS},
+    )
+
+
+def _worker(link: Connection, config, problem, adapters, streams, samplers, limits, start):
+    """Own all native state for this worker's islands until the parent closes the pipe."""
+    with link, ExitStack() as batch:
+        try:
+            budget = _WorkerBudget(link, config, start)
+            run = Run(config, problem, adapters, evaluator=_WorkerEvaluator(problem, budget))
+            run.streams.update(streams)
+            run.restart_samplers.update(samplers)
+            engine = Engine(run, limits)
+            link.send(("ready", None))
+        except Exception:
+            link.send(("error", format_exc()))
+            return
+
+        while True:
+            try:
+                command, name, args = link.recv()
+            except EOFError:
+                return
+            try:
+                if command == "advance":
+                    value = _advance(engine, name, *args)
+                elif command == "begin":
+                    batch.enter_context(engine.migration_batch(name))
+                    value = None
+                elif command == "inject":
+                    point, index, reevaluate = args
+                    value = engine.inject(
+                        name, replace(point, context=run.ev.context), index, reevaluate
+                    )
+                elif command == "end":
+                    batch.close()
+                    value = run.population[name]
+                elif command == "finish":
+                    engine.steps[name].finalize()
+                    value = None
+                else:
+                    raise RuntimeError(f"Unknown island command {command!r}")
+            except Exception:
+                link.send(("error", format_exc()))
+            else:
+                link.send(("result", value))
+
+
+class ProcessEngine(Engine):
+    """Route each island to one long-lived worker. Policies stay in the parent."""
+
+    def __init__(self, run: Run, limits=None):
+        super().__init__(run, limits)
+        self.slots = {name: i % run.workers for i, name in enumerate(run.names)}
+        self._channels = []
+        self._stopped = set()
+
+    @contextmanager
+    def session(self):
+        """Start fresh workers and wait for every initialization before issuing any search."""
+        ctx = get_context("spawn")
+        run = self.run
+        # Do not pickle user factories, callbacks, past results or previous MEALPY histories.
+        config = replace(
+            run.config,
+            optimizers=[],
+            topology="ring",
+            selection="best",
+            replacement="worst",
+            acceptance=None,
+            island_budgets=None,
+            n_jobs=1,
+            error_policy="raise",
+            seed=run.metadata["entropy"],
+        )
+        try:
+            for slot in range(run.workers):
+                names = [k for k in run.names if self.slots[k] == slot]
+                adapters = {}
+                for name in names:
+                    adapter = run.adapters[name]
+                    adapters[name] = (
+                        MealpyAdapter(adapter.fresh())
+                        if isinstance(adapter, MealpyAdapter)
+                        else adapter
+                    )
+                streams = {k: run.streams[k] for k in names}
+                samplers = {k: run.restart_samplers[k] for k in names if k in run.restart_samplers}
+                limits = {k: self.limits[k] for k in names}
+                parent, child = ctx.Pipe()
+                process = ctx.Process(
+                    target=_worker,
+                    args=(
+                        child,
+                        config,
+                        run.problem,
+                        adapters,
+                        streams,
+                        samplers,
+                        limits,
+                        run.budget.start,
+                    ),
+                    name=f"mhensemble-{slot}",
+                )
+                try:
+                    process.start()
+                except (AttributeError, TypeError, PicklingError, RuntimeError) as exc:
+                    parent.close()
+                    raise ValueError(
+                        "Process execution requires a picklable problem and optimizer. "
+                        "Use importable module-level objectives and a guarded main entry point."
+                    ) from exc
+                finally:
+                    child.close()
+                self._channels.append((process, parent, Lock()))
+            for _, link, _ in self._channels:
+                try:
+                    status, detail = link.recv()
+                except (EOFError, OSError) as exc:
+                    raise WorkerLostError(
+                        "Island worker failed at startup. Use an importable main module and "
+                        "picklable objectives, repairs and adapters."
+                    ) from exc
+                if status != "ready":
+                    raise RuntimeError(f"Island worker initialization failed\n{detail}")
+            run.metadata["worker_pids"] = {
+                name: self._channels[slot][0].pid for name, slot in self.slots.items()
+            }
+            yield
+        finally:
+            for _, link, _ in self._channels:
+                link.close()
+            for process, _, _ in self._channels:
+                process.join(timeout=5)
+                if process.is_alive():
+                    process.terminate()
+                    process.join()
+                process.close()
+            self._channels.clear()
+
+    def _request(self, name: str, command: str, *args):
+        _, link, lock = self._channels[self.slots[name]]
+        with lock:
+            try:
+                link.send((command, name, args))
+                return self._collect(link, name)
+            except (EOFError, OSError) as exc:
+                raise WorkerLostError(
+                    f"Worker for {name} disconnected during {command}. "
+                    "The run cannot be accounted for reliably."
+                ) from exc
+
+    def _collect(self, link: Connection, name: str):
+        """Allow at most one outstanding objective invocation per worker."""
+        run = self.run
+        ticket = None
+        while True:
+            event, payload = link.recv()
+            if event == "claim" and ticket is None and payload[0] == name:
+                cap = self.limits[name]
+                if payload[1] is not None:
+                    cap = min(cap, payload[1])
+                try:
+                    ticket = run.budget.claim(name, cap)
+                except BudgetExhausted as exc:
+                    link.send(str(exc))
+                else:
+                    link.send(ticket)
+            elif event == "observation" and ticket is not None and payload[0] == ticket:
+                run.ev.record_observation(name, *payload)
+                ticket = None
+            elif event == "failure" and ticket is not None:
+                run.ev.record_failure(name)
+                ticket = None
+            elif event == "error" and ticket is None:
+                raise RuntimeError(f"Island {name} failed in a spawned worker\n{payload}")
+            elif event == "result" and ticket is None:
+                return payload
+            else:
+                raise WorkerLostError(f"Inconsistent worker ledger for {name} during {event}")
+
+    def live(self, name: str) -> bool:
+        return name not in self._stopped
+
+    def advance(self, name: str, amount: int, *, epochs: int = 1, reserve: int = 0) -> int:
+        run = self.run
+        before = run.count(name)
+        amount = min(amount, self.limits[name] - before, run.budget.remaining - reserve)
+        if amount <= 0 or run.budget.reason:
+            return 0
+        starts = None if self.stateful else run.population.get(name)
+        kind = "initialize" if epochs == 0 else "step"
+        if not self.stateful:
+            kind = "restart_injection" if starts and self.restart_setup[name] else "solve"
+        with run.segment(name, amount, kind):
+            pop, live, partial, reports = self._request(name, "advance", amount, epochs, starts)
+            if not live:
+                self._stopped.add(name)
+            if partial:
+                run.metadata["partial_initialization"] = True
+            for key, values in reports.items():
+                if values:
+                    run.metadata.setdefault(key, {}).setdefault(name, []).extend(values)
+            run.observe(name, _restore(pop, run.ev.context))
+        return run.count(name) - before
+
+    @contextmanager
+    def migration_batch(self, name: str):
+        if not self.stateful:
+            yield
+            return
+        self._request(name, "begin")
+        try:
+            yield
+        finally:
+            pop = self._request(name, "end")
+            self.run.population[name] = _restore(pop, self.run.ev.context)
+
+    def inject(self, name: str, point: Candidate, index: int, reevaluate: bool) -> Candidate | None:
+        if not point.evaluated_for(self.run.ev.context):
+            raise ValueError("Remote transfer requires a measurement from this run")
+        value = self._request(name, "inject", point, index, reevaluate)
+        return None if value is None else replace(value, context=self.run.ev.context)
+
+    def finish(self) -> None:
+        for name in self.steps:
+            if name not in self.run.failed and self.run.count(name):
+                self._request(name, "finish")

@@ -147,8 +147,7 @@ callbacks and identical numerical libraries.
 
 Independent, weighted and stacking portfolios run their base searches
 with ``n_jobs > 1``. Cooperative and island runs also support threads
-with disjoint limits and synchronous exchange as described in :doc:`island`.
-All five use outer threads,
+with disjoint limits as described in :doc:`island`. Thread counts are
 capped by the number of searches and CPUs. Each MEALPY solve uses single
 mode. Set native BLAS thread limits externally when needed. Use a thread-safe
 objective, repair and validation function. Thread completion order affects
@@ -157,8 +156,42 @@ for deterministic searches without time limits. Equal archive scores use
 source name, then arrival within a source. Overlapping, non-transitive
 tolerance neighborhoods can still depend on arrival order. For exact
 deduplication set ``archive_tolerance=0``. Threads cannot accelerate
-every Python objective. Process pools are unsupported. Lambda factories are
-also unsuitable for standard multiprocessing pickling.
+every Python objective.
 
 .. literalinclude:: ../examples/17_parallel_execution.py
+   :language: python
+
+Persistent processes for cooperative searches
+----------------------------------------------
+
+On ``CooperativeEnsemble`` and ``IslandEnsemble``, choose
+``parallel_backend="process"`` for Python workloads that can justify
+serialization and process startup. The default backend is ``"thread"``.
+The coordinator spawns up to ``min(n_jobs, CPU count, island count)``
+workers. A request with ``n_jobs=1`` still runs in a child process.
+The assignment is round-robin in specification order. Each worker owns
+its optimizers for the whole run, taking turns if it hosts several islands.
+Stateful execution preserves native memory and random streams across
+epochs. Restart execution still creates a fresh optimizer per interval.
+
+The parent owns the archive, policies, global history and hard quotas.
+Each worker requests a call before invoking the original objective and
+reports success or failure immediately. Startup counts towards
+``max_time``. A running call can finish past the deadline. Losing a
+worker aborts the solve even with ``error_policy="skip"``, since the
+status of an in-flight call may be unknown. An ordinary exception from
+the objective can disable just its island with that policy. Inspect
+``metadata["worker_pids"]`` and ``metadata["island_limits"]``.
+An interprocess round trip per call can dominate inexpensive objectives.
+
+Use a script with a guarded entry point and module-level objectives.
+The problem, repair, validation and resolved adapters must be picklable
+under Python's spawn method. A lambda objective or an open file in a
+problem instance can prevent startup. Optimizer factories are resolved
+in the parent. Topology, selection, replacement and acceptance callbacks
+stay there. Objective-side mutable objects are process-local. Use explicit
+multiprocessing primitives from the spawn context for shared counters.
+Respect native BLAS thread limits to avoid oversubscription.
+
+.. literalinclude:: ../examples/59_process_islands.py
    :language: python

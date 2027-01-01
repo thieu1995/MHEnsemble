@@ -31,7 +31,14 @@ class CooperativeEnsemble(IterativeEnsemble):
     diversity_threshold: float | None = None
     reevaluate: bool = False
     island_budgets: Sequence[int] | None = None
+    parallel_backend: str = "thread"
     parallel: ClassVar[bool] = True
+
+    def validate_parameters(self) -> None:
+        """Validate execution before constructing or dispatching workers."""
+        super().validate_parameters()
+        if self.parallel_backend not in ("thread", "process"):
+            raise ValueError("parallel_backend must be 'thread' or 'process'")
 
     def _migrate(self, engine: Engine, edges: np.ndarray, cycle: int, trigger: str) -> None:
         r = engine.run
@@ -55,11 +62,8 @@ class CooperativeEnsemble(IterativeEnsemble):
                 break
             if dest not in active or not r.population.get(dest):
                 continue
-            batch = engine.steps[dest].migration_batch() if engine.stateful else nullcontext()
-            with batch:
+            with engine.migration_batch(dest):
                 self._receive(engine, dest, edges[:, j], outgoing, cycle, trigger)
-            if engine.stateful:
-                r.population[dest] = engine.steps[dest].get_population()
 
     def _receive(
         self,
@@ -86,20 +90,18 @@ class CooperativeEnsemble(IterativeEnsemble):
                     idx = None
                 if idx is not None:
                     if engine.stateful:
-                        step = engine.steps[dest]
-                        if step.is_terminated():
+                        if not engine.eligible(dest):
                             return
                         cost = (
                             run.segment(dest, 1, "migration") if self.reevaluate else nullcontext()
                         )
                         with cost:
-                            if not step.inject_solutions(
-                                [point], [idx], reevaluate=self.reevaluate
-                            ):
+                            member = engine.inject(dest, point, idx, self.reevaluate)
+                            if member is None:
                                 return
                         if dest in run.failed:
                             return
-                        current[idx] = step.get_member(idx)
+                        current[idx] = member
                     else:
                         current[idx] = replace(point, provenance=point.provenance + (source, dest))
                     available.remove(idx)
@@ -164,8 +166,16 @@ class CooperativeEnsemble(IterativeEnsemble):
             if len(parts) != len(run.names) or sum(parts) > run.budget.limit:
                 raise ValueError("Island budgets must match optimizer count and fit the global cap")
             limits = dict(zip(run.names, parts, strict=True))
-        engine = Engine(run, limits)
-        if self.n_jobs > 1 and limits is None:
+        if self.parallel_backend == "process":
+            from .processes import ProcessEngine
+
+            engine = ProcessEngine(run, limits)
+            session = engine.session()
+        else:
+            engine = Engine(run, limits)
+            session = nullcontext()
+        run.metadata["parallel_backend"] = self.parallel_backend
+        if (self.n_jobs > 1 or self.parallel_backend == "process") and limits is None:
             # Every worker has a disjoint hard quota, even with unequal initial costs.
             surplus = run.budget.limit - sum(engine.initial.values())
             extra = allocate(surplus, np.ones(len(run.names)))
@@ -174,9 +184,10 @@ class CooperativeEnsemble(IterativeEnsemble):
             }
         run.metadata["island_limits"] = engine.limits.copy()
         workers = ThreadPoolExecutor(max_workers=run.workers) if run.workers > 1 else nullcontext()
-        with workers as pool:
-            self._rounds(engine, edges, interval, pool)
-        engine.finish()
+        with session:
+            with workers as pool:
+                self._rounds(engine, edges, interval, pool)
+            engine.finish()
 
     def _rounds(
         self, engine: Engine, edges: np.ndarray, interval: int, pool: ThreadPoolExecutor | None

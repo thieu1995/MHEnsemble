@@ -17,7 +17,10 @@ MEALPY declares Python >=3.8. MHEnsemble uses Python >=3.10 syntax and APIs.
   (default) and explicit ``restart``.
 * Outer threads can run independent, weighted and stacking base searches,
   or advance cooperative and island populations with synchronous exchange.
-  Sequential, adaptive, bandit and learned decisions require one worker.
+  Cooperative and island searches can also use persistent spawned processes
+  with ``parallel_backend="process"``. See :doc:`execution` for serialization
+  requirements. Sequential, adaptive, bandit and learned decisions require
+  one worker.
 
 Stateful registry
 -----------------

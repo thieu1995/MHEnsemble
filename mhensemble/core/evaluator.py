@@ -110,11 +110,26 @@ class ObjectiveEvaluator:
             if not np.isfinite(fit):
                 raise ValueError("Objective is outside the range of float64")
         except Exception:
-            # If the caller skips this arm, later observations still need the
-            # correct evaluation index. Never create an incumbent for a failed call.
-            with self._lock:
-                self._completed[name] += 1
+            self.record_failure(name)
             raise
+        self.record_observation(name, call, x, fit, provenance, stage)
+        return fit
+
+    def record_failure(self, name: str) -> None:
+        """Count a failed invocation in completion order without producing an incumbent."""
+        with self._lock:
+            self._completed[name] += 1
+
+    def record_observation(
+        self,
+        name: str,
+        call: int,
+        x: np.ndarray,
+        fit: float,
+        provenance: tuple,
+        stage: StageProgress | None = None,
+    ) -> None:
+        """Commit a completed local or worker observation to its reserved call."""
         with self._lock:
             point = Candidate(x, fit, name, call, self.budget.elapsed, provenance, self.context)
             self.register(name)
@@ -145,7 +160,7 @@ class ObjectiveEvaluator:
             elif fit == self.best.fitness and name < self.best.source:
                 self.best = point
             if self.record:
-                # Completion order is the only available information in threaded search.
+                # Index by completion at the coordinator, independently of claim order.
                 index = sum(self._completed.values())
                 self.history.global_best.append(
                     dict(
@@ -163,7 +178,6 @@ class ObjectiveEvaluator:
                         nfe=index, local_nfe=self._completed[name], fitness=self.bests[name].fitness
                     )
                 )
-        return fit
 
     def bind(
         self,

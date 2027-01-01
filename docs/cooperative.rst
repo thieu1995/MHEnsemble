@@ -16,8 +16,11 @@ in :doc:`execution` receive their nominal setup cost in addition.
 Exchange is at restart boundaries. Short intervals can spend most calls
 on reinitialization. With ``n_jobs > 1`` workers complete a full round
 before the coordinator selects migrants. Selection, acceptance and
-injection run on the coordinator, including optional re-evaluations.
-Use a thread-safe objective. See :doc:`island` for fixed quota policy.
+the replacement policy run on the coordinator. Injection and any
+re-evaluation run where the receiving optimizer lives. Use thread-safe
+objectives with threads or picklable problems with
+``parallel_backend="process"``. See :doc:`island` for fixed quotas and
+:doc:`execution` for worker ownership.
 
 Algorithm
 ---------

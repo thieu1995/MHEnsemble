@@ -77,6 +77,10 @@ and step semantics separate. No publication or remote changes.
   and an [all-strategy protocol](benchmarks/strategies.json). Validate
   training and deployment separation, costs, predicted decisions and replay.
 
+- [x] Exercise [spawned island workers](examples/59_process_islands.py)
+  with independent objective logs, worker loss, callback failures,
+  heterogeneous islands, partial initialization and live migration.
+
 ## Local verification for 0.1.0
 
 Both environments used the published MEALPY 3.2.0 distribution on macOS
@@ -186,7 +190,7 @@ The GitHub workflows were prepared locally. Remote CI and the large research
 configuration have not been run. Synchronous threading requires thread-safe
 objectives and explicit limits for direct comparison to serial islands.
 Partial epochs preserve measurements and retire the interrupted arm.
-Asynchronous exchange and process pools remain outside this version.
+Process workers require picklable problems. Asynchronous exchange is pending.
 Before publication, check the other Python and platform targets.
 Revisit DS_GWO if a published MEALPY release adds a native update. Test more long runs and problem dimensions, especially
 for variable-cost initialization, shrinking populations and binary trees.

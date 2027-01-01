@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Run cooperative and island searches on persistent spawned workers with central per-call accounting.
 - Benchmark all nine strategies in a separate protocol with held-out objectives and audited training costs.
 - Add opt-in transfer after native initialization for DevTPO, OriginalCLCO and OriginalPSS.
 - Run synchronous cooperative and island searches on concurrent workers with disjoint caps.

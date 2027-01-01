@@ -30,20 +30,31 @@ def diversity(points: list[Candidate]) -> float:
     return float(np.mean(np.abs(x - np.median(x, axis=0))))
 
 
+class WorkerLostError(RuntimeError):
+    """A worker lost contact with the ledger and accounting cannot be verified."""
+
+
 class Run:
     """Own all mutable optimization state. Never reuse across solves."""
 
-    def __init__(self, config: "BaseEnsemble", problem, adapters: dict[str, OptimizerAdapter]):
+    def __init__(
+        self,
+        config: "BaseEnsemble",
+        problem,
+        adapters: dict[str, OptimizerAdapter],
+        *,
+        evaluator: ObjectiveEvaluator | None = None,
+    ):
         self.config = config
         self.adapters = adapters
-        self.budget = EvaluationBudget(config.max_evaluations, config.max_time)
-        self.ev = ObjectiveEvaluator(
+        self.ev = evaluator or ObjectiveEvaluator(
             problem,
-            self.budget,
+            EvaluationBudget(config.max_evaluations, config.max_time),
             archive_size=config.archive_size,
             save_history=config.save_history,
             tolerance=config.archive_tolerance,
         )
+        self.budget = self.ev.budget
         self.problem = self.ev.problem
         self.history = self.ev.history
         self.names = list(adapters)
@@ -64,7 +75,7 @@ class Run:
         self.failed = set()
         self.workers = min(config.n_jobs, os.cpu_count() or 1, len(adapters))
         if self.workers > 1 and not all(a.parallel_safe for a in adapters.values()):
-            raise ValueError("All adapters must declare parallel_safe for threaded runs")
+            raise ValueError("All adapters must declare parallel_safe for concurrent runs")
         self.metadata = dict(
             python=platform.python_version(),
             mealpy=mealpy.__version__,
@@ -171,6 +182,8 @@ class Run:
             yield
         except BudgetExhausted as exc:
             stop = str(exc)
+        except WorkerLostError:
+            raise
         except Exception as exc:
             if self.config.error_policy == "raise":
                 raise
@@ -273,7 +286,7 @@ class Run:
             pop = [fallback]
         self.observe(name, pop)
         history = step.model.history if stepped else backend.history
-        if history is not None and self.ev.record:
+        if history is not None and self.config.save_history:
             self.metadata.setdefault("native_convergence", {}).setdefault(name, []).append(
                 list(history.list_global_best_fit)
             )
@@ -329,7 +342,7 @@ class BaseEnsemble(ABC):
     seed : int, optional
         Root entropy for independent random streams.
     n_jobs : int
-        Outer threads for independent searches, base levels or synchronous islands.
+        Workers for independent searches, base levels or cooperative populations.
     verbose : bool
         Emit the final summary via the Python logger.
     save_history : bool

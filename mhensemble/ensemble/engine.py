@@ -1,9 +1,11 @@
 """Shared mechanics for synchronously advancing a portfolio."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import ClassVar
 
 from ..adapters import MealpyStepAdapter
+from ..core.archive import Candidate
 from ..core.base import Portfolio, Run
 from ..core.budget import allocate
 
@@ -47,19 +49,43 @@ class Engine:
 
     def active(self) -> list[str]:
         """Drop exhausted, failed and completed arms."""
-        if self.run.budget.reason:
-            return []
-        return [
-            k
-            for k in self.run.names
-            if k not in self.run.failed
-            and self.run.count(k) < self.limits[k]
-            and (
-                not self.stateful
-                or self.steps[k].model is None
-                or not self.steps[k].is_terminated()
-            )
-        ]
+        return [k for k in self.run.names if self.eligible(k)]
+
+    def eligible(self, name: str) -> bool:
+        """Check one island at a boundary where no work on it is in flight."""
+        return (
+            not self.run.budget.reason
+            and name not in self.run.failed
+            and self.run.count(name) < self.limits[name]
+            and self.live(name)
+        )
+
+    def live(self, name: str) -> bool:
+        """Return whether the native search can still initialize or advance."""
+        return (
+            not self.stateful
+            or self.steps[name].model is None
+            or not self.steps[name].is_terminated()
+        )
+
+    @contextmanager
+    def migration_batch(self, name: str):
+        """Keep target indices stable and publish the sorted population at batch end."""
+        if self.stateful:
+            with self.steps[name].migration_batch():
+                yield
+            self.run.population[name] = self.steps[name].get_population()
+        else:
+            yield
+
+    def inject(self, name: str, point: Candidate, index: int, reevaluate: bool) -> Candidate | None:
+        """Install one migrant and read the actual occupant of the destination slot."""
+        step = self.steps[name]
+        if step.is_terminated() or not step.inject_solutions(
+            [point], [index], reevaluate=reevaluate
+        ):
+            return None
+        return step.get_member(index)
 
     def advance(
         self, name: str, amount: int, *, epochs: int | None = None, reserve: int = 0
