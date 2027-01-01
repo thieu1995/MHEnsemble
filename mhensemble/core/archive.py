@@ -66,10 +66,14 @@ class EliteArchive:
     def __len__(self) -> int:
         return len(self._points)
 
+    def _key(self, point: Candidate) -> tuple[float, str]:
+        # Match objective tie-breaking across sources, preserving local arrival order.
+        return self.sign * point.fitness, point.source
+
     def add(self, point: Candidate) -> bool:
         """Return whether the incoming point enters the archive."""
         p = self._points
-        if len(p) == self.size and self.sign * (point.fitness - p[-1].fitness) >= 0:
+        if len(p) == self.size and self._key(point) >= self._key(p[-1]):
             return False
         if p:
             if point.solution.shape != p[0].solution.shape:
@@ -78,11 +82,11 @@ class EliteArchive:
                 np.abs(np.array([q.solution for q in p]) - point.solution) <= self.tolerance, axis=1
             )
             if nearby.any():
-                if self.sign * point.fitness >= self.sign * p[int(np.argmax(nearby))].fitness:
+                if self._key(point) >= self._key(p[int(np.argmax(nearby))]):
                     return False
                 p[:] = [q for q, match in zip(p, nearby, strict=True) if not match]
         p.append(replace(point))
-        p.sort(key=lambda q: self.sign * q.fitness)
+        p.sort(key=self._key)
         del p[self.size :]
         return True
 

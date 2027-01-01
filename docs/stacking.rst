@@ -55,3 +55,16 @@ Runnable examples
 
 .. literalinclude:: ../examples/16_budget_management.py
    :language: python
+
+Parallel base searches
+----------------------
+
+``min_budget`` and ``budget_ratios`` apply inside the first-level
+budget. Set ``n_jobs`` to use fixed concurrent quotas with a thread-safe
+objective. In serial execution ``redistribute=True`` passes savings to
+later base searches. All remaining calls are then available to the
+single final optimizer. Latent coefficients always follow the order
+of successful base searches in the supplied configuration.
+
+.. literalinclude:: ../examples/55_parallel_levels.py
+   :language: python

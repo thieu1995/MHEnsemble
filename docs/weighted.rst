@@ -41,3 +41,16 @@ Runnable examples
 
 .. literalinclude:: ../examples/03_weighted_ensemble.py
    :language: python
+
+Parallel combination
+--------------------
+
+Set ``n_jobs`` to run the base searches in separate threads. Use
+``min_budget`` to fund each search before splitting the residual by
+``budget_ratios``. Solution weights are independent of these ratios.
+With one worker, ``redistribute=True`` passes unused calls to the next
+base optimizer. Concurrent searches use fixed quotas. The coordinator
+waits for all results and orders tied inputs by optimizer specification.
+
+.. literalinclude:: ../examples/55_parallel_levels.py
+   :language: python

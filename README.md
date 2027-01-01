@@ -47,9 +47,9 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 | Class | Coordination | Black-box mode | Stateful mode |
 |---|---|---|---|
 | IndependentEnsemble | Multi-start or mixed search, optional threads | black_box | stateful |
-| WeightedEnsemble | Evaluate a combination of incumbents | black_box | stateful |
+| WeightedEnsemble | Combine incumbents after optional parallel searches | black_box | stateful |
 | SequentialEnsemble | Chained starts and stage budgets | black_box | stateful |
-| StackingEnsemble | Elite, archive, simplex or block refinement | black_box | stateful |
+| StackingEnsemble | Refine [parallel base searches](examples/55_parallel_levels.py) using elites, an archive, simplex weights or blocks | black_box | stateful |
 | CooperativeEnsemble | Exchange populations or archive elites | restart | stateful |
 | IslandEnsemble | Exchange over a directed or undirected graph | restart | stateful |
 | AdaptiveEnsemble | Reallocate intervals from measured progress | restart | stateful |

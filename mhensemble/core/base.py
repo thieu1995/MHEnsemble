@@ -63,6 +63,8 @@ class Run:
         self.times = {}
         self.failed = set()
         self.workers = min(config.n_jobs, os.cpu_count() or 1, len(adapters))
+        if self.workers > 1 and not all(a.parallel_safe for a in adapters.values()):
+            raise ValueError("All adapters must declare parallel_safe for threaded runs")
         self.metadata = dict(
             python=platform.python_version(),
             mealpy=mealpy.__version__,
@@ -120,6 +122,10 @@ class Run:
         ]
         x.extend(self.sampler.generate_solution() for _ in range(size - len(x)))
         return np.array(x)
+
+    def incumbents(self) -> list[Candidate]:
+        """Read successful base observations in specification order after a barrier."""
+        return [self.ev.bests[k] for k in self.names if k in self.ev.bests]
 
     def observe(self, name: str, pop: list[Candidate]) -> None:
         self.population[name] = pop
@@ -286,7 +292,7 @@ class BaseEnsemble(ABC):
     seed : int, optional
         Root entropy for independent random streams.
     n_jobs : int
-        Outer threads for independent portfolios. Other strategies require one.
+        Outer threads for independent searches and base levels of weighted or stacked runs.
     verbose : bool
         Emit the final summary via the Python logger.
     save_history : bool
@@ -334,7 +340,7 @@ class BaseEnsemble(ABC):
         if self.execution_mode not in self.modes:
             raise ValueError(f"{type(self).__name__} supports execution_mode in {self.modes}")
         if self.n_jobs != 1 and not self.parallel:
-            raise ValueError("Only IndependentEnsemble supports multiple workers")
+            raise ValueError(f"{type(self).__name__} requires n_jobs=1 for ordered decisions")
 
     def get_params(self) -> dict:
         """Return constructor parameters without fitted state."""

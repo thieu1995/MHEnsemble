@@ -16,7 +16,7 @@ MEALPY declares Python >=3.8. MHEnsemble uses Python >=3.10 syntax and APIs.
 * Cooperative, island, adaptive, bandit and learned support ``stateful``
   (default) and explicit ``restart``.
 * Synchronous island migration and serial coordination only. Outer threads
-  are limited to independent portfolios.
+  can run independent, weighted and stacking base searches.
 
 Stateful registry
 -----------------

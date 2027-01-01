@@ -22,9 +22,8 @@ def base_search(
     n = len(run.names)
     weights = np.ones(n) if ratios is None else normalized(ratios, n)
     parts = allocate(total, weights, minimum)
+    run.metadata["base_quotas"] = dict(zip(run.names, parts.tolist(), strict=True))
     if run.workers > 1:
-        if not all(a.parallel_safe for a in run.adapters.values()):
-            raise ValueError("All adapters must declare parallel_safe for threaded runs")
         with ThreadPoolExecutor(max_workers=run.workers) as pool:
             list(pool.map(run.search, run.names, parts.tolist()))
     else:
@@ -65,6 +64,9 @@ class WeightedEnsemble(Portfolio):
     temperature: float = 1.0
     top_k: int = 3
     budget_ratios: Sequence[float] | None = None
+    min_budget: int = 0
+    redistribute: bool = True
+    parallel: ClassVar[bool] = True
 
     def _optimize(self, run: Run) -> None:
         integer(self.top_k, "top_k")
@@ -103,8 +105,14 @@ class WeightedEnsemble(Portfolio):
         if method == "softmax" and (not np.isfinite(self.temperature) or self.temperature <= 0):
             raise ValueError("temperature must be positive and finite")
         reserve = int(self.max_evaluations > len(run.names) and self.aggregation != "best")
-        base_search(run, self.max_evaluations - reserve, self.budget_ratios)
-        points = sorted(run.ev.bests.values(), key=lambda p: run.ev.sign * p.fitness)
+        base_search(
+            run,
+            self.max_evaluations - reserve,
+            self.budget_ratios,
+            self.min_budget,
+            self.redistribute,
+        )
+        points = sorted(run.incumbents(), key=lambda p: run.ev.sign * p.fitness)
         if not reserve or not points or run.budget.reason:
             return
         if supplied is not None:

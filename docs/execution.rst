@@ -116,12 +116,16 @@ Keep objective randomness independent and explicitly seeded. Record the
 software environment with your data. Repetition assumes deterministic
 callbacks and identical numerical libraries.
 
-Only independent portfolios run with ``n_jobs > 1``. They use outer threads,
+Independent, weighted and stacking portfolios run their base searches
+with ``n_jobs > 1``. They use outer threads,
 capped by the number of searches and CPUs. Each MEALPY solve uses single
 mode. Set native BLAS thread limits externally when needed. Use a thread-safe
 objective, repair and validation function. Thread completion order affects
 the history, credits and timings. Fixed quotas keep final results reproducible
-for deterministic searches without time limits. Threads cannot accelerate
+for deterministic searches without time limits. Equal archive scores use
+source name, then arrival within a source. Overlapping, non-transitive
+tolerance neighborhoods can still depend on arrival order. For exact
+deduplication set ``archive_tolerance=0``. Threads cannot accelerate
 every Python objective. Process pools are unsupported. Lambda factories are
 also unsuitable for standard multiprocessing pickling.
 

@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 from mealpy import FloatVar, Problem
@@ -30,6 +30,10 @@ class StackingEnsemble(BaseEnsemble):
     blocks: int | Sequence[Sequence[int]] = 2
     random_blocks: bool = False
     block_mode: str = "weighted"
+    budget_ratios: Sequence[float] | None = None
+    min_budget: int = 0
+    redistribute: bool = True
+    parallel: ClassVar[bool] = True
 
     @property
     def optimizers(self):
@@ -69,10 +73,12 @@ class StackingEnsemble(BaseEnsemble):
         amount = (
             total - self.reserve if self.reserve else max(1, int(total * self.base_budget_ratio))
         )
-        base_search(run, amount)
+        if not latent and not final.supports_starts:
+            raise ValueError("The second-level optimizer cannot accept starting solutions")
+        base_search(run, amount, self.budget_ratios, self.min_budget, self.redistribute)
         if run.budget.reason or run.ev.best is None:
             return
-        bests = list(run.ev.bests.values())
+        bests = run.incumbents()
         if latent:
             x = np.array([p.solution for p in bests])
             size = len(groups) * len(x)
