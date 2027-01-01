@@ -46,6 +46,37 @@ and step semantics separate. No publication or remote changes.
   measurement contexts (example 51). Run the regression suite with
   `python -m pytest -q tests/test_repeated_migration.py`.
 
+## Ensemble execution and resource limits
+
+| Strategy | Default mode | Other mode | Concurrent work with n_jobs |
+|---|---|---|---|
+| Independent | black_box | stateful | Individual searches |
+| Weighted | black_box | stateful | Base searches |
+| Sequential | black_box | stateful | Serial stages |
+| Stacking | black_box | stateful | Base searches across all four strategies |
+| Cooperative | stateful | restart | Search rounds with a migration barrier |
+| Island | stateful | restart | Search rounds with a migration barrier |
+| Adaptive | stateful | restart | Serial decisions |
+| Bandit | stateful | restart | Serial decisions |
+| Learned | stateful | restart | Serial decisions |
+
+- [x] Compare native solves and [stepped stages](examples/52_stateful_stages.py)
+  for complete generations. Check smaller quotas against an external counter.
+- [x] Verify [stage patience](examples/53_stage_patience.py) and the
+  transfer of the latest local incumbent in a repeated chain.
+- [x] Reserve [warm-up calls](examples/54_fair_warmup.py) before expensive
+  initializations and early whole epochs.
+- [x] Check [parallel refinement](examples/55_parallel_levels.py) and
+  [synchronous exchange](examples/56_parallel_islands.py) against serial
+  runs with the same disjoint quotas. The final optimizer and migration
+  callbacks remain on the coordinator.
+- [x] Exercise [post-initialization injection](examples/57_native_transfers.py)
+  for DevTPO, OriginalCLCO and OriginalPSS, including partial transfers.
+  Native starting rows are still unavailable in these three classes.
+- [x] Add a [held-out selection example](examples/58_compare_selectors.py)
+  and an [all-strategy protocol](benchmarks/strategies.json). Validate
+  training and deployment separation, costs, predicted decisions and replay.
+
 ## Local verification for 0.1.0
 
 Both environments used the published MEALPY 3.2.0 distribution on macOS
@@ -55,16 +86,16 @@ the numerical dependencies and exact registered optimizer classes.
 
 | Check | Observed outcome |
 |---|---|
-| CPython 3.12.13 with extras | 4,646 passed, 0 failed, 0 skipped |
-| CPython 3.10.20 with runtime dependencies and pytest | 4,637 passed, 0 failed, 9 optional tests skipped |
-| Statement coverage | 2,528 of 2,635 statements, 95.94% overall |
-| Coverage by component | Core 95.01%, ensemble 94.62%, budget 97.33%, adapters 98.47% |
-| Examples | 51 numbered scripts, custom allocation and README quick start succeeded |
+| CPython 3.12.13 with extras | 4,876 passed, 0 failed, 0 skipped |
+| CPython 3.10.20 with runtime dependencies and pytest | 4,865 passed, 0 failed, 11 optional tests skipped |
+| Statement coverage | 2,699 of 2,799 statements, 96.43% overall |
+| Coverage by component | Core 95.68%, ensemble 95.36%, budget 97.33%, adapters 98.69% |
+| Examples | 58 numbered scripts, custom allocation and README quick start succeeded |
 | Local checks | Ruff lint and format, Sphinx with warnings as errors, wheel, sdist and strict Twine checks passed |
-| Installation | Clean wheel environment passed pip check, both quick starts and examples 39 through 51 outside the checkout |
+| Installation | Clean wheel passed pip check, both quick starts and examples 50 through 57. Installing the all extra verified all 60 scripts outside the checkout |
 
-The full suite recorded 615 warnings and the minimum-dependency run
-recorded 242. MEALPY reports a version change in OriginalSHADE, deprecates
+The full suite recorded 617 warnings and the minimum-dependency run
+recorded 244. MEALPY reports a version change in OriginalSHADE, deprecates
 L_SHADE, uses the deprecated NumPy fix function in TSA and can divide by
 zero in LARO's rank calculation. The Python 3.10 environment also reported
 matrix multiplication warnings in evolution strategies, distribution
@@ -73,8 +104,35 @@ The observed objective values remained finite. The minimum-dependency
 run skipped tests for scikit-learn, OPFUNU and ENOPPY.
 The local builds used preinstalled build dependencies with
 `python -m build --no-isolation`. All 30 package Python files in the
-wheel and 143 package, test, example, documentation and benchmark files
+wheel and 158 package, test, example, documentation and benchmark files
 in the source archive matched their source bytes.
+
+### Reproducing the release checks
+
+For an ordinary installation from the working tree run `python -m pip install .`.
+To reproduce the development checks in a fresh Python 3.12 virtual environment
+from the repository root, run the following commands.
+
+```sh
+python -m pip install -e '.[dev]'
+python -m pip check
+ruff check .
+ruff format --check .
+python -m pytest -q --tb=short --cov=mhensemble --cov-report=term-missing --cov-report=json --cov-fail-under=90
+for script in examples/*.py; do python "$script" || exit 1; done
+python -m benchmarks.run --config benchmarks/smoke.json
+python -m benchmarks.run --config benchmarks/registry.json
+python -m benchmarks.run --config benchmarks/strategies.json
+python -m sphinx -W -E -b html docs docs/_build/html
+python -m build --no-isolation
+python -m twine check --strict dist/*
+```
+
+For a separate minimal environment, install with
+`python -m pip install . pytest` and run `python -m pytest -q --tb=short`.
+Install the built wheel using
+`python -m pip install dist/mhensemble-0.1.0-py3-none-any.whl` in a fresh
+environment to check package discovery outside the working tree.
 
 ### Measured experiments
 
@@ -96,9 +154,24 @@ in the source archive matched their source bytes.
   `benchmark-results/registry/`. Repeating both protocols on the current
   code reproduced the solutions, fitness, convergence, per-source counts
   and contributions in all 88 runs. The latest local outputs are in
-  `benchmark-results/smoke-registry-expanded/` and
-  `benchmark-results/registry-expanded/`. Two seeds support integration checks
-  only and do not establish performance advantages.
+  `benchmark-results/smoke-strategies/` and
+  `benchmark-results/registry-strategies/`. Two seeds support integration
+  checks only and do not establish performance advantages.
+- The all-strategy protocol used Sphere and Ackley at dimension 5 with seeds
+  42 and 73. All 36 deployments spent 240 calls each, totaling 8,640.
+  Six separate training trajectories on Griewank, Rastrigin and Rosenbrock
+  used 1,440 calls and yielded 42 labeled samples. The fitted selector
+  made 28 decisions. Repeating the protocol reproduced all solutions,
+  scores, convergence curves, source counts, credits and predictions.
+  Local output is in `benchmark-results/strategies/` and
+  `benchmark-results/strategies-strategies/`.
+- An additional budget sweep covered 864 runs with PSO and DE across
+  all nine strategies, both supported modes, minimization and maximization,
+  and 24 caps between 1 and 101. It tested shifted four-dimensional
+  quadratics, with the sign reversed for maximization. An external counter
+  verified all 29,484 calls and each best observed position and score.
+  The learned selector used 204 separate training calls on a quartic.
+  These checks were separate from the pytest totals.
 - The repeated migration regression suite exercised the 138 new real-valued classes
   in 414 migration runs, with dimension and seed pairs (6, 12), (9, 1)
   and (5, 17). Repeated transfers preserved measured position-fitness pairs
@@ -110,9 +183,12 @@ in the source archive matched their source bytes.
 ### Boundaries and follow-up
 
 The GitHub workflows were prepared locally. Remote CI and the large research
-configuration have not been run. Before publication, check the other Python
-and platform targets. Revisit DS_GWO if a published MEALPY release adds
-a native update. Test more long runs and problem dimensions, especially
+configuration have not been run. Synchronous threading requires thread-safe
+objectives and explicit limits for direct comparison to serial islands.
+Partial epochs preserve measurements and retire the interrupted arm.
+Asynchronous exchange and process pools remain outside this version.
+Before publication, check the other Python and platform targets.
+Revisit DS_GWO if a published MEALPY release adds a native update. Test more long runs and problem dimensions, especially
 for variable-cost initialization, shrinking populations and binary trees.
 Require fresh equivalence and state-injection tests before relaxing the
 pinned MEALPY dependency.
