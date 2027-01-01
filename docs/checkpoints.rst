@@ -65,3 +65,43 @@ pauses when every call must be accounted for across sessions.
 
 For a single initialized optimizer with an exhausted call budget, see
 :doc:`execution` for in-memory epoch continuation with a larger limit.
+
+Concurrent cooperative and island searches
+------------------------------------------
+
+For ``CooperativeEnsemble`` and ``IslandEnsemble``, choose
+``migration_mode="asynchronous"`` and ``async_order="deterministic"`` or
+``"replay"`` with the original complete schedule. Both thread and process
+workers support checkpointing in stateful and restart execution. Keep the
+same effective number of workers, optimizer specifications, backend,
+full budget and seed. The same restrictions on callbacks, time limits and
+failures apply. Concurrent synchronous, arrival and recording modes have
+no stable order for all shared decisions and reject checkpoints. See
+:doc:`island` for publication rules.
+
+The parent reserves new calls under a lock, counting all restored and
+outstanding measurements toward the pause threshold. In process mode
+each worker sends its proposal to the parent before calling the objective.
+At an explicit pause, new calls stop and already granted calls finish.
+The parent writes one journal with ordered observations per island and
+any blocked proposals. A pause can occur in a native epoch or during a
+migrant re-evaluation. Physical latency can change how many measurements
+come from each island at that instant. The partial result includes every
+completed observation, including measurements from unfinished intervals.
+Its provisional order can differ from the final publication history.
+Pending packets appear in ``metadata["asynchronous"]["pending"]``.
+
+Resume first performs a read-only reconstruction to verify **all**
+recorded streams before allowing a new measurement on any island. The
+live pass then reconstructs the same prefixes and continues. Budget and
+reported NFE include a restored call exactly once. Plan for two passes
+over the earlier native search work, and two sets of worker launches for
+a process resume. Periodic checkpoints are written on a new request after
+crossing an interval and include completed observations only. For strict
+accounting over planned sessions use ``pause_after``.
+
+.. literalinclude:: ../examples/66_parallel_checkpoint.py
+   :language: python
+
+Run with spawned processes using
+``MHE_BACKEND=process python examples/66_parallel_checkpoint.py`` in a POSIX shell.

@@ -118,6 +118,19 @@ class ObjectiveEvaluator:
         if self.record:
             self.history.individual.setdefault(name, [])
 
+    def reserve(
+        self, name: str, ceiling: int | None, x: np.ndarray, provenance: tuple
+    ) -> tuple[int, float | None]:
+        """Obtain a unique ledger ticket and an optional historical observation."""
+        restored = None
+        if (
+            self.journal is not None
+            and not self.budget.reason
+            and (ceiling is None or self.budget.counts.get(name, 0) < ceiling)
+        ):
+            restored = self.journal.before(name, x, provenance)
+        return self.budget.claim(name, ceiling), restored
+
     def evaluate(
         self,
         name: str,
@@ -139,14 +152,7 @@ class ObjectiveEvaluator:
             stage.stopped = True
             raise BudgetExhausted("stage_patience")
         x = repair(self.problem, solution, generated=generated)
-        restored = None
-        if (
-            self.journal is not None
-            and not self.budget.reason
-            and (ceiling is None or self.budget.counts.get(name, 0) < ceiling)
-        ):
-            restored = self.journal.before(name, x, provenance)
-        call = self.budget.claim(name, ceiling)
+        call, restored = self.reserve(name, ceiling, x, provenance)
         if restored is not None:
             self.record_observation(name, call, x, restored, provenance, stage)
             return restored

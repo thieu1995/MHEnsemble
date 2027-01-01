@@ -72,7 +72,7 @@ Initial populations, probes, refinement, restarted populations and new combinati
 
 A standalone MEALPY step adapter can [resume a partial epoch](examples/62_resume_epoch.py) under a larger cumulative call limit. Previously measured trials are verified in order and reused without repeating objective calls.
 
-All nine ensembles support [JSON checkpoints](docs/checkpoints.rst) in deterministic single-worker runs. Set `checkpoint_path`, `objective_id` and `pause_after` in `solve`, then use [model.resume](examples/63_ensemble_checkpoint.py) with the same configuration and final budget.
+All nine ensembles support [JSON checkpoints](docs/checkpoints.rst) in deterministic single-worker runs. Set `checkpoint_path`, `objective_id` and `pause_after` in `solve`, then use [model.resume](examples/63_ensemble_checkpoint.py) with the same configuration and final budget. Cooperative and island runs can also [checkpoint concurrent threads and processes](examples/66_parallel_checkpoint.py) in deterministic or replayed asynchronous order.
 
 [Research notes](docs/research.rst) connect the design to ensemble search, heterogeneous islands, online portfolios and trajectory-based algorithm selection. These coordination policies are MHEnsemble implementations inspired by those ideas. No performance advantage is assumed.
 

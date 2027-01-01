@@ -98,6 +98,9 @@ and step semantics separate. No publication or remote changes.
 - [x] [Record and replay](examples/65_replay_async.py) interval order
   under forced concurrency, including expired or superseded packets,
   unequal assignments, shared archives and invalid schedules.
+- [x] Recover [concurrent checkpoints](examples/66_parallel_checkpoint.py)
+  in threads and spawned processes with exact call counts, repeated stops,
+  replayed schedules, periodic snapshots and full validation before new work.
 
 ## Local verification for 0.1.0
 

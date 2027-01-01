@@ -12,6 +12,7 @@ from ..adapters import MealpyAdapter
 from ..core.archive import Candidate
 from ..core.base import Run, WorkerLostError
 from ..core.budget import BudgetExhausted, EvaluationBudget
+from ..core.checkpoint import CheckpointPause
 from ..core.evaluator import ObjectiveEvaluator
 from .engine import Engine
 
@@ -24,22 +25,34 @@ class _WorkerBudget(EvaluationBudget):
         self.start = start
         self.link = link
 
-    def claim(self, source: str, ceiling: int | None = None) -> int:
-        self.link.send(("claim", (source, ceiling)))
-        ticket = self.link.recv()
-        if isinstance(ticket, str):
-            raise BudgetExhausted(ticket)
+    def reserve(
+        self, source: str, ceiling: int | None, proposal: tuple
+    ) -> tuple[int, float | None]:
+        self.link.send(("claim", (source, ceiling, *proposal)))
+        reply = self.link.recv()
+        if reply is None:
+            raise CheckpointPause
+        if isinstance(reply, str):
+            raise BudgetExhausted(reply)
         self.nfe += 1
         self.counts[source] += 1
-        return ticket
+        return reply
+
+    def claim(self, source: str, ceiling: int | None = None) -> int:
+        return self.reserve(source, ceiling, ())[0]
 
 
 class _WorkerEvaluator(ObjectiveEvaluator):
     """Stream measurements immediately, even when an epoch ends prematurely."""
 
-    def __init__(self, problem, budget: _WorkerBudget):
+    def __init__(self, problem, budget: _WorkerBudget, checkpointing: bool):
         super().__init__(problem, budget, archive_size=1, save_history=False)
         self.link = budget.link
+        self.checkpointing = checkpointing
+
+    def reserve(self, name, ceiling, x, provenance):
+        proposal = (x, provenance) if self.checkpointing else ()
+        return self.budget.reserve(name, ceiling, proposal)
 
     def record_observation(self, name, call, x, fit, provenance, stage=None) -> None:
         self.link.send(("observation", (call, x, fit, provenance)))
@@ -74,12 +87,19 @@ def _advance(engine: Engine, name: str, amount: int, epochs: int, starts: list |
     )
 
 
-def _worker(link: Connection, config, problem, adapters, streams, samplers, limits, start):
+def _worker(
+    link: Connection, config, problem, adapters, streams, samplers, limits, start, checkpointing
+):
     """Own all native state for this worker's islands until the parent closes the pipe."""
     with link, ExitStack() as batch:
         try:
             budget = _WorkerBudget(link, config, start)
-            run = Run(config, problem, adapters, evaluator=_WorkerEvaluator(problem, budget))
+            run = Run(
+                config,
+                problem,
+                adapters,
+                evaluator=_WorkerEvaluator(problem, budget, checkpointing),
+            )
             run.streams.update(streams)
             run.restart_samplers.update(samplers)
             engine = Engine(run, limits)
@@ -112,6 +132,8 @@ def _worker(link: Connection, config, problem, adapters, streams, samplers, limi
                     value = None
                 else:
                     raise RuntimeError(f"Unknown island command {command!r}")
+            except CheckpointPause:
+                link.send(("paused", None))
             except Exception:
                 # A failed first call still consumed the optimizer's random stream.
                 seeds = run.metadata["seeds"].get(name, []) if command == "advance" else []
@@ -174,6 +196,7 @@ class ProcessEngine(Engine):
                         samplers,
                         limits,
                         run.budget.start,
+                        run.ev.journal is not None,
                     ),
                     name=f"mhensemble-{slot}",
                 )
@@ -229,6 +252,7 @@ class ProcessEngine(Engine):
         """Allow at most one outstanding objective invocation per worker."""
         run = self.run
         ticket = None
+        abort = None
         while True:
             event, payload = link.recv()
             if event == "claim" and ticket is None and payload[0] == name:
@@ -236,13 +260,26 @@ class ProcessEngine(Engine):
                 if payload[1] is not None:
                     cap = min(cap, payload[1])
                 try:
-                    ticket = run.budget.claim(name, cap)
+                    if run.ev.journal is None:
+                        ticket, restored = run.budget.claim(name, cap), None
+                    else:
+                        ticket, restored = run.ev.reserve(name, cap, *payload[2:])
                 except BudgetExhausted as exc:
                     link.send(str(exc))
+                except Exception as exc:
+                    # Drain the worker's pause acknowledgement before unwinding a
+                    # migration batch. Its final command uses this same pipe.
+                    abort = exc
+                    link.send(None)
                 else:
-                    link.send(ticket)
+                    link.send((ticket, restored))
+            elif event == "paused" and ticket is None and abort is not None:
+                raise abort
             elif event == "observation" and ticket is not None and payload[0] == ticket:
                 run.ev.record_observation(name, *payload)
+                if run.ev.journal is not None and restored is None:
+                    _, x, fitness, provenance = payload
+                    run.ev.journal.append(name, x, provenance, fitness)
                 ticket = None
             elif event == "failure" and ticket is not None:
                 run.ev.record_failure(name)

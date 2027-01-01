@@ -18,7 +18,7 @@ from ..adapters.base import MealpyAdapter, OptimizerAdapter, make_adapter, resol
 from ..adapters.step import MealpyStepAdapter
 from .archive import Candidate
 from .budget import BudgetExhausted, EvaluationBudget, integer
-from .checkpoint import CheckpointJournal
+from .checkpoint import CheckpointJournal, IslandCheckpointJournal
 from .evaluator import ObjectiveEvaluator, StageProgress
 from .problem import normalize, repair
 from .result import EnsembleHistory, EnsembleResult, serializable
@@ -462,7 +462,7 @@ class BaseEnsemble(ABC):
         problem : dict or mealpy.Problem
             An encoded search space, direction and scalar objective.
         checkpoint_path : path-like, optional
-            New JSON journal for a deterministic single-worker run.
+            New JSON journal for a deterministic serial or ordered island run.
         objective_id : str, optional
             Required with a journal. Identify the objective, data and callbacks.
         pause_after : int, optional
@@ -511,12 +511,21 @@ class BaseEnsemble(ABC):
         self.validate_parameters()
         journal = None
         if path is not None:
-            journal = CheckpointJournal(self, path, objective_id, pause_after, interval, resume)
+            concurrent = self.n_jobs > 1 or getattr(self, "parallel_backend", "thread") == "process"
+            journal_type = IslandCheckpointJournal if concurrent else CheckpointJournal
+            journal = journal_type(self, path, objective_id, pause_after, interval, resume)
         elif resume or any(v is not None for v in (objective_id, pause_after, interval)):
             raise ValueError("Checkpoint options require checkpoint_path")
         run = Run(
             self, problem, resolve(self.optimizers), entropy=journal.entropy if journal else None
         )
+        if isinstance(journal, IslandCheckpointJournal) and resume:
+            # Concurrent sources can reach live work at different times.
+            # Validate all prefixes in isolation before permitting any new call.
+            start = run.budget.start
+            journal.execute(run, verify=True)
+            run = Run(self, problem, resolve(self.optimizers), entropy=journal.entropy)
+            run.budget.start = start
         if journal is not None:
             journal.execute(run)
         else:

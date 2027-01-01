@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Checkpoint concurrent ordered island searches and validate all recorded streams before live work resumes.
 - Record completion-driven asynchronous publication schedules and replay them on fresh searches.
 - Add deterministic asynchronous publication across threads and processes and forward interrupted restart reasons from workers.
 - Save and recover single-worker ensemble runs from verified JSON measurement journals, including partial initialization and mid-epoch pauses.

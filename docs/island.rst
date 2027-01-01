@@ -188,7 +188,7 @@ original result. Recording and replay both require an explicit seed and
 no wall-clock limit.
 
 Each replay is a fresh experiment and charges all evaluations again.
-For continuation of a paused single-worker experiment see
+For continuation of a paused experiment with an ordered schedule see
 :doc:`checkpoints`. Replay reproduces publication and migration decisions.
 Physical call order, elapsed time and process IDs can change.
 

@@ -162,12 +162,30 @@ class AsynchronousMigration:
 
     def execute(self, pool: ThreadPoolExecutor) -> None:
         """Publish and reschedule one worker at a time without a global barrier."""
+        try:
+            self._advance(pool)
+        except CheckpointPause:
+            # A sibling may already have reserved its last call. Include every
+            # such measurement, even for intervals still waiting to publish.
+            if self.order != "arrival":
+                for future, (name, _, _) in self.running.items():
+                    try:
+                        future.result()
+                    except CheckpointPause:
+                        self.run.publish_interval(name, partial=True)
+                    else:
+                        self.run.publish_interval(name)
+            self._report()
+            raise
+
+    def _advance(self, pool: ThreadPoolExecutor) -> None:
         for slot in range(len(self.queues)):
             self._dispatch(pool, slot)
         while self.running:
             future = self._next()
             name, initialized, before = self.running.pop(future)
             slot = self.engine.slots[name]
+            self.due.pop(future, None)
             try:
                 used = future.result()
             except CheckpointPause:
@@ -175,7 +193,6 @@ class AsynchronousMigration:
                     self.run.publish_interval(name, partial=True)
                 raise
             if self.order == "deterministic":
-                del self.due[future]
                 self.clock[slot] += max(1, used)
                 if not initialized:
                     self.predicted[name] = max(1, used)
@@ -196,7 +213,10 @@ class AsynchronousMigration:
             raise ValueError("async_schedule contains extra intervals after termination")
         for name in tuple(self.open):
             self._retire(name)
-        metadata = dict(self.stats, cycles=self.cycles, order=self.order)
+        self._report()
+
+    def _report(self) -> None:
+        metadata = dict(self.stats, cycles=self.cycles, order=self.order, pending=self.pending)
         if self.order != "arrival" and self.run.ev.record:
             metadata["schedule"] = self.schedule
         self.run.metadata["asynchronous"] = metadata
