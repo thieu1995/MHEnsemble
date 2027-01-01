@@ -47,6 +47,14 @@ class EvaluationBudget:
             return "max_time"
         return None
 
+    def extend(self, max_evaluations: int) -> None:
+        """Raise an exhausted evaluation limit to a larger absolute total."""
+        limit = integer(max_evaluations, "max_evaluations")
+        with self._lock:
+            if self.remaining or limit <= self.limit:
+                raise ValueError("Extend an exhausted budget to a larger total max_evaluations")
+            self.limit = limit
+
     def claim(self, source: str, ceiling: int | None = None) -> int:
         """Return a unique call index or stop before calling the objective."""
         with self._lock:

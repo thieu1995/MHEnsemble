@@ -52,6 +52,38 @@ requiring native initialization.
 .. literalinclude:: ../examples/52_stateful_stages.py
    :language: python
 
+Resuming a standalone native epoch
+-----------------------------------
+
+A standalone ``MealpyStepAdapter`` takes an in-memory checkpoint when a
+call cap could interrupt evolution. On exhaustion the last complete
+population is restored. The ledger keeps the best trial and all costs.
+Before calling ``finalize()``, inspect ``can_resume``. Supply the new
+**cumulative** limit to ``resume(max_evaluations=...)``. It attempts one
+epoch and returns the same completion flag as ``step()``. At an exact
+boundary this starts the next epoch. Another interruption retains the
+longer prefix. Continue with ``run_steps`` as usual.
+
+MEALPY exposes an entire epoch as one function call. The adapter
+re-enters that call on the same native instance with restored RNG state,
+population, strategy memory and history tails. It checks proposals in
+order and returns the exact measured positions and values for the
+completed prefix. No previous objective invocation is repeated or
+charged twice. The first previously blocked proposal must also match.
+A mismatch raises and disables the adapter. Do not edit its internal
+state or change the objective between attempts. Replaying a prefix
+costs native computation and O(P d) storage for P measured proposals of
+dimension d. The prefix is released on completion or reset.
+
+This interface requires successful initialization and an adapter-owned
+budget. It cannot extend a coordinator's shared limit, an explicit
+source ceiling, or a finalized run. The single-task registry is tested
+against uninterrupted trajectories at a first evaluation boundary.
+One-trial epochs may finish exactly at that boundary.
+
+.. literalinclude:: ../examples/62_resume_epoch.py
+   :language: python
+
 Initialization reservations
 ---------------------------
 

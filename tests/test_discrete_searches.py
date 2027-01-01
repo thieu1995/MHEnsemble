@@ -146,3 +146,22 @@ def test_exchange_and_parallel_discrete(cls, mode):
     assert result.fitness == p["obj_func"].fn(result.solution) == min(y for _, y in calls)
     if mode != "threaded":
         assert len({e["source"] for e in result.migration_history if e["accepted"]}) == 2
+
+
+@pytest.mark.parametrize("cls", DISCRETE_SEARCHES)
+def test_resume_discrete_epoch(cls):
+    model = registered_model(cls)
+    p = instance(cls)
+    direct = MealpyStepAdapter(model).initialize(p, seed=32)
+    cap = direct.get_nfe() + 1
+    direct.run_steps(5)
+    q = instance(cls)
+    resumed = MealpyStepAdapter(model).initialize(q, seed=32, max_evaluations=cap)
+    resumed.run_steps(5)
+    assert resumed.can_resume
+    resumed.resume(max_evaluations=direct.get_nfe() + 1)
+    resumed.run_steps(5)
+    assert resumed.get_nfe() == direct.get_nfe()
+    for (x, y), (z, f) in zip(p["obj_func"].calls, q["obj_func"].calls, strict=True):
+        np.testing.assert_array_equal(x, z)
+        assert y == f

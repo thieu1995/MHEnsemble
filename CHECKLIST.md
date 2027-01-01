@@ -87,6 +87,10 @@ and step semantics separate. No publication or remote changes.
   with all three execution schedules. Preserve the seed and failed
   invocation count when a process error disables an optimizer.
 
+- [x] Check [partial epoch continuation](examples/62_resume_epoch.py)
+  against uninterrupted execution, including repeat stops, repair,
+  restored random streams and migration before interruption.
+
 ## Local verification for 0.1.0
 
 Both environments used the published MEALPY 3.2.0 distribution on macOS

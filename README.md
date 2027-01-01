@@ -70,6 +70,8 @@ For tasks with distinct objectives, the separate [multitask example](examples/49
 
 Initial populations, probes, refinement, restarted populations and new combinations all consume calls. Stateful exchange reuses an evaluated target within a run unless re-evaluation is requested. Exhaustion can interrupt an epoch. Inspect `result.nfe`, `termination_reason`, `optimizer_contributions`, `history` and `metadata`. Configured epochs or time limits may terminate search before the cap.
 
+A standalone MEALPY step adapter can [resume a partial epoch](examples/62_resume_epoch.py) under a larger cumulative call limit. Previously measured trials are verified in order and reused without repeating objective calls.
+
 [Research notes](docs/research.rst) connect the design to ensemble search, heterogeneous islands, online portfolios and trajectory-based algorithm selection. These coordination policies are MHEnsemble implementations inspired by those ideas. No performance advantage is assumed.
 
 ## Local verification

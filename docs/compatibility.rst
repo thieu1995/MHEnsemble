@@ -252,7 +252,8 @@ These swarms can update the best and worst history entries inside an
 epoch. On a budget stop the adapter restores the four affected history
 tails, population, random streams and algorithm state. Earlier history
 is not copied. The ledger retains every completed evaluation, including
-any improvement after the checkpoint. An interrupted arm is terminal.
+any improvement after the checkpoint. Standalone adapters can resume
+under a larger call cap before finalization.
 
 Swarms with individual memory
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -583,9 +584,10 @@ Frequently asked questions
 early. An explicit stage or island allocation can leave unused calls.
 Specify enough epochs and inspect actual costs before comparing methods.
 
-**Can a partial epoch resume?** No. The controller terminates an interrupted
-arm, keeps completed observations and exposes its last complete population.
-Never resume the interrupted backend manually.
+**Can a partial epoch resume?** A standalone ``MealpyStepAdapter``
+can resume under a larger cumulative evaluation budget. Inspect
+``can_resume`` before calling ``resume``. A shared budget is controlled
+by the ensemble. See :doc:`execution` for the replay checks.
 
 **Why is there a progress bar with logging disabled?** MEALPY 3.2.0 uses
 tqdm in its native solver. Set ``TQDM_DISABLE=1`` before starting Python

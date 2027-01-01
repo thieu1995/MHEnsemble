@@ -70,15 +70,64 @@ def capabilities(optimizer) -> Capabilities:
     )
 
 
+class _EpochTrace:
+    """Replay only the ordered, already measured prefix of one native evolve call."""
+
+    def __init__(self, objective, budget: EvaluationBudget):
+        self.objective = objective
+        self.budget = budget
+        self.clear()
+
+    def clear(self) -> None:
+        self.active = False
+        self.rows = []
+        self.blocked = None
+        self.index = 0
+
+    def begin(self, opt: m.Optimizer) -> None:
+        if self.blocked is None:
+            self.native_nfe = opt.nfe_counter
+        else:
+            opt.nfe_counter = self.native_nfe
+        self.index = 0
+        self.active = True
+
+    def __call__(self, x):
+        if not self.active:
+            return self.objective(x)
+        if self.index < len(self.rows):
+            proposed, measured, fitness = self.rows[self.index]
+            if not np.array_equal(x, proposed):
+                raise RuntimeError("Epoch replay diverged from the measured prefix")
+            if isinstance(x, np.ndarray) and x.flags.writeable:
+                x[:] = measured
+            self.index += 1
+            return fitness
+        if self.blocked is not None and not np.array_equal(x, self.blocked):
+            raise RuntimeError("Epoch replay diverged at the interrupted proposal")
+        proposed = np.array(x, copy=True)
+        try:
+            if self.budget.reason:
+                raise BudgetExhausted(self.budget.reason)
+            value = self.objective(x)
+        except BudgetExhausted:
+            self.blocked = proposed
+            raise
+        self.blocked = None
+        self.rows.append((proposed, np.array(x, copy=True), value))
+        self.index += 1
+        return value
+
+
 class _EpochCheckpoint:
     """Snapshot mutable state without copying an entire optimization history."""
 
     _tails = ("list_current_best", "list_global_best", "list_current_worst", "list_global_worst")
 
-    def __init__(self, opt: m.Optimizer):
+    def __init__(self, opt: m.Optimizer, *, full: bool = False):
         keys = ("pop", "g_best", "g_worst", "generator", "rng", *EPOCH_STATE.get(type(opt), ()))
         self.original_keys = set(vars(opt))
-        if type(opt) in DYNAMIC_STATE:
+        if full or type(opt) in DYNAMIC_STATE:
             # Include nested models, changing populations and their shared arrays.
             # Never follow the bound objective back to the evaluation ledger.
             keys = self.original_keys.difference(
@@ -98,6 +147,7 @@ class _EpochCheckpoint:
         self.missing = [key for key in keys if not hasattr(opt, key)]
         state = {k: getattr(opt, k) for k in keys if k not in self.missing}
         # Intermediate updates with save=False can replace the latest record.
+        self.lengths = {k: len(getattr(opt.history, k)) for k in self._tails}
         tails = {k: getattr(opt.history, k)[-1] for k in self._tails}
         self.state, self.tails = deepcopy((state, tails))
         self.variables = [deepcopy(v.generator.bit_generator.state) for v in opt.problem.bounds]
@@ -110,7 +160,9 @@ class _EpochCheckpoint:
         for key, value in self.state.items():
             setattr(opt, key, value)
         for key, value in self.tails.items():
-            getattr(opt.history, key)[-1] = value
+            entries = getattr(opt.history, key)
+            del entries[self.lengths[key] :]
+            entries[-1] = value
         for var, state in zip(opt.problem.bounds, self.variables, strict=True):
             var.generator.bit_generator.state = state
 
@@ -118,8 +170,9 @@ class _EpochCheckpoint:
 class MealpyStepAdapter:
     """Hold one initialized optimizer until termination or reset.
 
-    A budget interrupt ends the adapter. It exposes the last complete population
-    and the evaluator retains any better observation from the unfinished epoch.
+    The adapter exposes the last complete population on interruption. Standalone
+    searches can resume a partial epoch before finalization. The evaluator keeps
+    every measured observation, including improvements in an unfinished epoch.
     """
 
     def __init__(self, optimizer):
@@ -152,6 +205,7 @@ class MealpyStepAdapter:
         self._origin = {}
         self._next_origin = 0
         self._defer_sort = False
+        self._trace = None
 
     def initialization_cost_for(self, problem) -> int:
         """Resolve dimension-dependent design sizes without calling the objective."""
@@ -207,11 +261,15 @@ class MealpyStepAdapter:
     ):
         """Initialize a new population with an optional shared objective ledger."""
         self.reset()
+        standalone = evaluator is None and ceiling is None
         if evaluator is None:
             limit = max_evaluations if max_evaluations is not None else 2**63 - 1
             evaluator = ObjectiveEvaluator(problem, EvaluationBudget(limit))
         name = name or type(self.adapter.prototype).__name__
         backend = evaluator.bind(name, lambda: self.ceiling, save_population=save_population)
+        if standalone:
+            self._trace = _EpochTrace(backend.obj_func, evaluator.budget)
+            backend.obj_func = self._trace
         return self._initialize_bound(backend, evaluator, name, ceiling, seed, starting_solutions)
 
     def _initialize_bound(self, backend, evaluator, name, ceiling, seed, starting_solutions):
@@ -249,6 +307,34 @@ class MealpyStepAdapter:
             or (self.ceiling is not None and self.get_nfe() >= self.ceiling)
         )
 
+    @property
+    def can_resume(self) -> bool:
+        """Whether the standalone adapter can continue under a higher evaluation limit."""
+        return bool(
+            self._trace is not None
+            and self.model is not None
+            and not self.finished
+            and self.epoch < self.model.epoch
+            and not self._defer_sort
+            and self.evaluator.budget.reason == "max_evaluations"
+            and (not self.interrupted or self._trace.blocked is not None)
+        )
+
+    def resume(self, *, max_evaluations: int) -> bool:
+        """Extend the cumulative budget and attempt to finish one epoch.
+
+        Resume an interrupted standalone evolve call or start the next epoch
+        at an exact boundary. A second mid-epoch stop returns False and keeps
+        the longer measured prefix. Call before finalize().
+        """
+        if not self.can_resume:
+            raise RuntimeError(
+                "Resume requires an exhausted standalone search after initialization and before finalization"
+            )
+        self.evaluator.budget.extend(max_evaluations)
+        self.interrupted = False
+        return self.step()
+
     def step(self) -> bool:
         """Complete at most one native epoch. Return whether it completed."""
         if self._defer_sort:
@@ -266,17 +352,33 @@ class MealpyStepAdapter:
             type(opt) not in BOUNDED_EPOCHS
             or available < 3 * opt.pop_size
             or budget.max_time is not None
+            or (self._trace is not None and self._trace.blocked is not None)
         ):
-            checkpoint = _EpochCheckpoint(opt)
+            checkpoint = _EpochCheckpoint(opt, full=self._trace is not None)
+        trace = self._trace if checkpoint is not None else None
+        if trace is not None:
+            trace.begin(opt)
         start = perf_counter()
         try:
             opt.evolve(self.epoch + 1)
+            if trace is not None and trace.blocked is not None:
+                raise RuntimeError("Epoch replay ended before the interrupted proposal")
         except BudgetExhausted:
             if checkpoint is not None:
                 checkpoint.restore(opt)
             opt.nfe_counter = self.get_nfe()
             self.interrupted = True
             return False
+        except Exception:
+            if checkpoint is not None:
+                checkpoint.restore(opt)
+            self.finished = True
+            raise
+        finally:
+            if trace is not None:
+                trace.active = False
+        if trace is not None:
+            trace.clear()
         self.epoch += 1
         ordered, opt.g_best = opt.update_global_best_agent(opt.pop)
         if opt.sort_flag:

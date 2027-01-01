@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Resume interrupted standalone native epochs with verified proposal replay and cumulative call limits.
 - Retain the attempted seed on skipped process failures and audit worker accounting with a shared external counter.
 - Support asynchronous migration with local triggers, bounded per-edge messages and delivery statistics.
 - Run cooperative and island searches on persistent spawned workers with central per-call accounting.
