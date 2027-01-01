@@ -117,7 +117,9 @@ software environment with your data. Repetition assumes deterministic
 callbacks and identical numerical libraries.
 
 Independent, weighted and stacking portfolios run their base searches
-with ``n_jobs > 1``. They use outer threads,
+with ``n_jobs > 1``. Cooperative and island runs also support threads
+with disjoint limits and synchronous exchange as described in :doc:`island`.
+All five use outer threads,
 capped by the number of searches and CPUs. Each MEALPY solve uses single
 mode. Set native BLAS thread limits externally when needed. Use a thread-safe
 objective, repair and validation function. Thread completion order affects

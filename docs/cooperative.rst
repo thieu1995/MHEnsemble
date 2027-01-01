@@ -12,7 +12,10 @@ or when any population falls below ``diversity_threshold``.
 In ``restart`` mode one round allocates up to
 :math:`P_i(1+\mathrm{migration\_interval})` calls for each fresh solve.
 Exchange is at restart boundaries. Short intervals can spend most calls
-on reinitialization.
+on reinitialization. With ``n_jobs > 1`` workers complete a full round
+before the coordinator selects migrants. Selection, acceptance and
+injection run on the coordinator, including optional re-evaluations.
+Use a thread-safe objective. See :doc:`island` for fixed quota policy.
 
 Algorithm
 ---------

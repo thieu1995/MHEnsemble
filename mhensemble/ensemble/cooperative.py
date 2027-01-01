@@ -1,14 +1,15 @@
 """Synchronous island and shared-archive cooperation."""
 
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
 from ..core.base import Run, diversity
-from ..core.budget import integer
+from ..core.budget import allocate, integer
 from ..migration import replacement_index, select_migrants, topology_matrix
 from .engine import Engine, IterativeEnsemble
 
@@ -30,6 +31,7 @@ class CooperativeEnsemble(IterativeEnsemble):
     diversity_threshold: float | None = None
     reevaluate: bool = False
     island_budgets: Sequence[int] | None = None
+    parallel: ClassVar[bool] = True
 
     def _migrate(self, engine: Engine, edges: np.ndarray, cycle: int, trigger: str) -> None:
         r = engine.run
@@ -123,6 +125,29 @@ class CooperativeEnsemble(IterativeEnsemble):
         interval = integer(self.migration_interval, "migration_interval")
         if self.stagnation is not None:
             integer(self.stagnation, "stagnation")
+        if self.diversity_threshold is not None and (
+            not np.isfinite(self.diversity_threshold) or self.diversity_threshold < 0
+        ):
+            raise ValueError("diversity_threshold must be finite and nonnegative")
+        if self.acceptance is not None and not callable(self.acceptance):
+            raise ValueError("acceptance must be callable")
+        if not callable(self.selection) and self.selection not in (
+            "best",
+            "top_k",
+            "random",
+            "tournament",
+            "diverse",
+            "fitness_distance",
+        ):
+            raise ValueError(f"Unknown migration selection {self.selection!r}")
+        if not callable(self.replacement) and self.replacement not in (
+            "worst",
+            "random",
+            "only_if_better",
+            "most_similar",
+            "diversity",
+        ):
+            raise ValueError(f"Unknown replacement {self.replacement!r}")
         if self.sharing not in ("population", "global_best", "archive"):
             raise ValueError("Choose population, global_best or archive sharing")
         edges = topology_matrix(
@@ -140,17 +165,46 @@ class CooperativeEnsemble(IterativeEnsemble):
                 raise ValueError("Island budgets must match optimizer count and fit the global cap")
             limits = dict(zip(run.names, parts, strict=True))
         engine = Engine(run, limits)
+        if self.n_jobs > 1 and limits is None:
+            # Every worker has a disjoint hard quota, even with unequal initial costs.
+            surplus = run.budget.limit - sum(engine.initial.values())
+            extra = allocate(surplus, np.ones(len(run.names)))
+            engine.limits = {
+                k: engine.initial[k] + int(q) for k, q in zip(run.names, extra, strict=True)
+            }
+        run.metadata["island_limits"] = engine.limits.copy()
+        workers = ThreadPoolExecutor(max_workers=run.workers) if run.workers > 1 else nullcontext()
+        with workers as pool:
+            self._rounds(engine, edges, interval, pool)
+        engine.finish()
+
+    def _rounds(
+        self, engine: Engine, edges: np.ndarray, interval: int, pool: ThreadPoolExecutor | None
+    ) -> None:
+        """Join all workers at each boundary before reading populations or migrating."""
+        run = engine.run
+
+        def advance(names: list[str], epochs: int) -> None:
+            def execute(name: str) -> int:
+                size = run.adapters[name].pop_size
+                amount = size if engine.stateful else size * (interval + 1)
+                return engine.advance(
+                    name, amount if epochs else engine.initial[name], epochs=epochs
+                )
+
+            if pool is None:
+                for name in names:
+                    execute(name)
+            else:
+                list(pool.map(execute, names))
+
         if engine.stateful:
-            for name in engine.active():
-                engine.advance(name, engine.steps[name].initialization_cost, epochs=0)
+            advance(engine.active(), 0)
         cycle = stale = 0
         while active := engine.active():
             cycle += 1
             previous = run.ev.best
-            for name in active:
-                size = run.adapters[name].pop_size
-                amount = size if engine.stateful else size * (interval + 1)
-                engine.advance(name, amount, epochs=1)
+            advance(active, 1)
             if not engine.active():
                 break
             stale = stale + 1 if previous and previous.fitness == run.ev.best.fitness else 0
@@ -166,7 +220,6 @@ class CooperativeEnsemble(IterativeEnsemble):
             if trigger:
                 self._migrate(engine, edges, cycle, trigger)
                 stale = 0
-        engine.finish()
 
 
 @dataclass

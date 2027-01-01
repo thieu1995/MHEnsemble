@@ -176,8 +176,8 @@ def test_identifiers_and_settings(models, problem):
     ]:
         with pytest.raises(ValueError):
             mh.IndependentEnsemble(specs).solve(problem)
-    model = mh.IslandEnsemble(models)
-    with pytest.raises(ValueError):
+    model = mh.SequentialEnsemble(models)
+    with pytest.raises(ValueError, match="n_jobs=1"):
         model.set_params(n_jobs=2)
     with pytest.raises(ValueError):
         model.set_params(optimizer=1)

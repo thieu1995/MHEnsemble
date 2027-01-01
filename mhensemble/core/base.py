@@ -91,6 +91,12 @@ class Run:
             self.register(name, adapter)
         self.sampler = normalize(self.problem)
         self.sampler.set_seed(int(self.transfer.integers(2**32)))
+        self.restart_samplers = {}
+        if config.execution_mode == "restart":
+            for name, stream in zip(self.names, transfer.spawn(len(self.names)), strict=True):
+                sampler = normalize(self.problem)
+                sampler.set_seed(int(stream.generate_state(1)[0]))
+                self.restart_samplers[name] = sampler
 
     def register(self, name: str, adapter: OptimizerAdapter | None = None) -> None:
         self.ev.register(name)
@@ -112,15 +118,16 @@ class Run:
     def count(self, name: str) -> int:
         return self.budget.counts[name]
 
-    def starts(self, points, size: int) -> np.ndarray | None:
+    def starts(self, name: str, points, size: int) -> np.ndarray | None:
         """Truncate in supplied order, then complete with independent random samples."""
         if points is None:
             return None
+        sampler = self.restart_samplers.get(name, self.sampler)
         x = [
-            repair(self.sampler, p.solution if isinstance(p, Candidate) else p, generated=True)
+            repair(sampler, p.solution if isinstance(p, Candidate) else p, generated=True)
             for p in list(points)[:size]
         ]
-        x.extend(self.sampler.generate_solution() for _ in range(size - len(x)))
+        x.extend(sampler.generate_solution() for _ in range(size - len(x)))
         return np.array(x)
 
     def incumbents(self) -> list[Candidate]:
@@ -190,7 +197,7 @@ class Run:
         backend = make_adapter(adapter or self.adapters[name])
         if points is not None and not backend.supports_starts:
             raise ValueError(f"{name} cannot accept starting solutions")
-        starts = self.starts(points, backend.pop_size)
+        starts = self.starts(name, points, backend.pop_size)
         transfers = {}
         if starts is not None and self.config.execution_mode == "restart":
             for row, point in zip(starts, points, strict=False):
@@ -292,7 +299,7 @@ class BaseEnsemble(ABC):
     seed : int, optional
         Root entropy for independent random streams.
     n_jobs : int
-        Outer threads for independent searches and base levels of weighted or stacked runs.
+        Outer threads for independent searches, base levels or synchronous islands.
     verbose : bool
         Emit the final summary via the Python logger.
     save_history : bool

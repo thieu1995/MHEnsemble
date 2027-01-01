@@ -2,10 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+- Run synchronous cooperative and island searches on concurrent workers with disjoint caps.
+- Allow parallel weighted and stacking base searches with per-source minimum budgets and ratios.
+- Protect initialization and warm-up reservations from early native epoch overspend.
 - Track stage-local incumbents and forward savings after evaluation-based stage patience stops.
-
 - Support stateful execution for independent, weighted, sequential and all four stacking strategies.
-
 - Introduced nine single-objective coordination strategies, custom adapters and MEALPY integration.
 - Added call-level accounting, deterministic seed streams, migration, optional supervised selection and plots.
 - Added an experiment runner, examples, native equivalence tests and Sphinx guides.

@@ -50,8 +50,8 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 | WeightedEnsemble | Combine incumbents after optional parallel searches | black_box | stateful |
 | SequentialEnsemble | Chained starts and stage budgets | black_box | stateful |
 | StackingEnsemble | Refine [parallel base searches](examples/55_parallel_levels.py) using elites, an archive, simplex weights or blocks | black_box | stateful |
-| CooperativeEnsemble | Exchange populations or archive elites | restart | stateful |
-| IslandEnsemble | Exchange over a directed or undirected graph | restart | stateful |
+| CooperativeEnsemble | Exchange populations or archive elites after each synchronous round | restart | stateful |
+| IslandEnsemble | [Synchronous parallel islands](examples/56_parallel_islands.py) on directed or undirected graphs | restart | stateful |
 | AdaptiveEnsemble | Reallocate intervals from measured progress | restart | stateful |
 | BanditEnsemble | Select an arm with bounded rewards | restart | stateful |
 | LearnedEnsemble | Select with an offline regressor | restart | stateful |
