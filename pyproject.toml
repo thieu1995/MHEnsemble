@@ -32,7 +32,7 @@ Repository = "https://github.com/thieu1995/MHEnsemble"
 Documentation = "https://github.com/thieu1995/MHEnsemble/releases/download/v0.1.0/mhensemble-0.1.0-docs.zip"
 Examples = "https://github.com/thieu1995/MHEnsemble/tree/v0.1.0/examples"
 Issues = "https://github.com/thieu1995/MHEnsemble/issues"
-Changelog = "https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/CHANGELOG.md"
+Changelog = "https://github.com/thieu1995/MHEnsemble/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = {attr = "mhensemble._version.__version__"}

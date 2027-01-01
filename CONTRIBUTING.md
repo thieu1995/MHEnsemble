@@ -26,18 +26,24 @@ an interrupted epoch. Update the compatibility guide in the same commit.
 The distribution workflow builds an sdist, wheel, zipped HTML manual
 and SHA-256 checksums. Pull requests, main branch pushes and manual
 dispatches only build and verify artifacts. Publishing is limited to the
-explicitly configured release tag in the upstream repository.
+explicitly configured tags in the upstream repository.
 
 For 0.1.0, verify CI on the exact source revision and check that the
-package version matches the intended tag. The `v0.1.0` tag push creates
-the GitHub release. The separate PyPI job uses the same archived files
-and a Trusted Publisher for owner `thieu1995`, repository `MHEnsemble`,
-workflow `release.yml` and environment `pypi`. Configure a pending
-publisher on PyPI before the first upload. Avoid copying credentials
-into the repository. Only the PyPI job can request an OIDC token.
+package version matches the intended tag. The `v0.1.0` tag identifies the
+existing GitHub release. Its attached distributions and checksums stay
+unchanged. The separate `pypi/0.1.0` tag builds the first PyPI upload
+with a revised README and changelog. The workflow checks that this
+revision descends from `v0.1.0`, that the Python package tree is identical
+and that the wheel description matches the current README. The two builds
+have different metadata and therefore different archive checksums.
+
+Before the first PyPI upload, configure a [pending Trusted Publisher](https://pypi.org/manage/account/publishing/)
+for project `mhensemble`, owner `thieu1995`, repository `MHEnsemble`,
+workflow `release.yml` and environment `pypi`. Only the PyPI job can
+request an OIDC token. Keep credentials out of the repository.
 
 If publishing fails, inspect the failed job and check the existing
-PyPI files before retrying. Re-run only the failed job to reuse the
-verified artifacts. Never move a public tag or overwrite a distribution.
-For a subsequent version update the release tag filter and job condition
-in a reviewed change.
+PyPI files before retrying. Re-run only the failed job for `pypi/0.1.0`
+to reuse the verified artifacts with the updated description. Never move
+a public tag or overwrite a distribution. For a subsequent version update
+the release tag filters and job conditions in a reviewed change.
