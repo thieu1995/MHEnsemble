@@ -11,7 +11,8 @@ OPFUNU 1.2.0 and ENOPPY 1.0.0. The core test environment uses CPython
 Matplotlib 3.10.9. Other CI targets are prospective until run.
 MEALPY declares Python >=3.8. MHEnsemble uses Python >=3.10 syntax and APIs.
 
-* Independent, weighted, sequential and stacking use ``black_box`` only.
+* Independent, weighted, sequential and stacking use ``black_box`` by default
+  and support ``stateful`` execution for registered optimizers at every level.
 * Cooperative, island, adaptive, bandit and learned support ``stateful``
   (default) and explicit ``restart``.
 * Synchronous island migration and serial coordination only. Outer threads

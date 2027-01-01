@@ -46,17 +46,17 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 
 | Class | Coordination | Black-box mode | Stateful mode |
 |---|---|---|---|
-| IndependentEnsemble | Multi-start or mixed search, optional threads | black_box | — |
-| WeightedEnsemble | Evaluate a combination of incumbents | black_box | — |
-| SequentialEnsemble | Chained starts and stage budgets | black_box | — |
-| StackingEnsemble | Elite, archive, simplex or block refinement | black_box | — |
+| IndependentEnsemble | Multi-start or mixed search, optional threads | black_box | stateful |
+| WeightedEnsemble | Evaluate a combination of incumbents | black_box | stateful |
+| SequentialEnsemble | Chained starts and stage budgets | black_box | stateful |
+| StackingEnsemble | Elite, archive, simplex or block refinement | black_box | stateful |
 | CooperativeEnsemble | Exchange populations or archive elites | restart | stateful |
 | IslandEnsemble | Exchange over a directed or undirected graph | restart | stateful |
 | AdaptiveEnsemble | Reallocate intervals from measured progress | restart | stateful |
 | BanditEnsemble | Select an arm with bounded rewards | restart | stateful |
 | LearnedEnsemble | Select with an offline regressor | restart | stateful |
 
-Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. See the [verified class registry](docs/compatibility.rst) for the exact MEALPY classes and [runnable portfolios](docs/portfolios.rst) for family-specific examples. Inspect an instance with `mhensemble.adapters.capabilities(optimizer)` or import `STATEFUL_CLASSES` from `mhensemble.adapters`. MEALPY 3.2.0's `GWO.DS_GWO` inherits an empty evolution method and is rejected before optimization. Restarting transfers positions into a fresh solve and evaluates starts again.
+Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. Independent, weighted, sequential and stacking runs default to `black_box` and can also [step each stage](examples/52_stateful_stages.py). Repeated sequential stages always start fresh. See the [verified class registry](docs/compatibility.rst) for the exact MEALPY classes and [runnable portfolios](docs/portfolios.rst) for family-specific examples. Inspect an instance with `mhensemble.adapters.capabilities(optimizer)` or import `STATEFUL_CLASSES` from `mhensemble.adapters`. MEALPY 3.2.0's `GWO.DS_GWO` inherits an empty evolution method and is rejected before optimization. Restarting transfers positions into a fresh solve and evaluates starts again.
 
 The registry covers **398 exact classes** in MEALPY 3.2.0. This count includes variants. Tests compare every objective call against seeded native runs in both directions and check two-way migration with a DE island for real-valued cases. ACO and BSPGA have separate native and homogeneous island tests on permutations and binary strings. Use `mhensemble.adapters.STATEFUL_BY_NAME` to look up qualified names such as `GWO.OGWO` and `PSO.CL_PSO`. The [Python example](examples/38_registered_names.py) and [benchmark configuration](benchmarks/registry.json) use the same names.
 

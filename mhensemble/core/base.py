@@ -14,6 +14,7 @@ import numpy as np
 
 from .._version import __version__
 from ..adapters.base import MealpyAdapter, OptimizerAdapter, make_adapter, resolve
+from ..adapters.step import MealpyStepAdapter
 from .archive import Candidate
 from .budget import BudgetExhausted, EvaluationBudget, integer
 from .evaluator import ObjectiveEvaluator
@@ -95,6 +96,9 @@ class Run:
         self.metadata["seeds"][name] = []
         if isinstance(adapter, MealpyAdapter):
             adapter.configure_problem(self.problem)
+        if adapter is not None and self.config.execution_mode == "stateful":
+            # Fail before any objective calls, including for a stacking refiner.
+            MealpyStepAdapter(adapter)
         if adapter:
             self.metadata["optimizers"][name] = serializable(adapter.configuration())
 
@@ -166,7 +170,7 @@ class Run:
     def search(
         self, name: str, amount: int, points=None, *, adapter=None, space=None, transform=None
     ):
-        """Run one black-box stage under an absolute call ceiling."""
+        """Run one fresh stage under an absolute call ceiling."""
         if amount <= 0 or self.budget.reason or name in self.failed:
             return
         backend = make_adapter(adapter or self.adapters[name])
@@ -178,23 +182,35 @@ class Run:
             for row, point in zip(starts, points, strict=False):
                 if isinstance(point, Candidate) and point.provenance:
                     transfers[np.asarray(row, dtype=float).tobytes()] = point.provenance
+        ceiling = self.count(name) + amount
         problem = self.ev.bind(
             name,
-            self.count(name) + amount,
+            ceiling,
             space=space,
             transform=transform,
             save_population=self.config.save_population,
             transfers=transfers,
         )
-        with self.segment(name, amount, "solve"):
-            backend.search(problem, self.seed(name), starts)
+        stepped = self.config.execution_mode == "stateful"
+        with self.segment(name, amount, "stage" if stepped else "solve"):
+            seed = self.seed(name)
+            if stepped:
+                step = MealpyStepAdapter(backend)
+                step._initialize_bound(problem, self.ev, name, ceiling, seed, starts)
+                step.run_steps(step.model.epoch)
+                step.finalize()
+                self.metadata.setdefault("stateful_runs", {}).setdefault(name, []).append(
+                    dict(epochs=step.epoch, interrupted=step.interrupted)
+                )
+            else:
+                backend.search(problem, seed, starts)
         if name in self.failed:
             return
         if isinstance(backend, MealpyAdapter) and backend.population_source == "observations":
             self.metadata.setdefault("interrupted_transfers", {}).setdefault(name, []).append(
                 self.count(name)
             )
-        pop = backend.points(name, self.ev.context)
+        pop = step.get_population() if stepped else backend.points(name, self.ev.context)
         if transform is not None:
             pop = [
                 replace(p, solution=repair(self.problem, transform(p.solution), generated=True))
@@ -203,9 +219,10 @@ class Run:
         if not pop and name in self.ev.bests:
             pop = [self.ev.bests[name]]
         self.observe(name, pop)
-        if backend.history is not None and self.ev.record:
+        history = step.model.history if stepped else backend.history
+        if history is not None and self.ev.record:
             self.metadata.setdefault("native_convergence", {}).setdefault(name, []).append(
-                list(backend.history.list_global_best_fit)
+                list(history.list_global_best_fit)
             )
 
     def result(self) -> EnsembleResult:
@@ -287,7 +304,7 @@ class BaseEnsemble(ABC):
     archive_tolerance: float = 1e-10
     execution_mode: str = "black_box"
     error_policy: str = "raise"
-    modes: ClassVar[tuple] = ("black_box",)
+    modes: ClassVar[tuple] = ("black_box", "stateful")
     parallel: ClassVar[bool] = False
     result_: ClassVar[EnsembleResult | None] = None
 

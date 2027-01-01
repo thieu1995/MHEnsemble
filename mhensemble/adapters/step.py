@@ -208,11 +208,16 @@ class MealpyStepAdapter:
         if evaluator is None:
             limit = max_evaluations if max_evaluations is not None else 2**63 - 1
             evaluator = ObjectiveEvaluator(problem, EvaluationBudget(limit))
+        name = name or type(self.adapter.prototype).__name__
+        backend = evaluator.bind(name, ceiling, save_population=save_population)
+        return self._initialize_bound(backend, evaluator, name, ceiling, seed, starting_solutions)
+
+    def _initialize_bound(self, backend, evaluator, name, ceiling, seed, starting_solutions):
+        """Start from a run-bound problem, including mapped stacking objectives."""
         self.evaluator = evaluator
         opt = self.model = self.adapter.fresh()
-        self.name = name or type(opt).__name__
+        self.name = name
         self.ceiling = ceiling
-        backend = evaluator.bind(self.name, ceiling, save_population=save_population)
         self.adapter.configure_problem(backend)
         opt.check_problem(backend, seed)
         opt.check_mode_and_workers("single", None)

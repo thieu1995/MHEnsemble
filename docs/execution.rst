@@ -31,6 +31,27 @@ for subsequent evolution.
 With stochastic objectives the best single sample may be
 optimistic. Report replicated evaluations and uncertainty separately.
 
+Stepping independent searches and stages
+-----------------------------------------
+
+All nine ensembles support ``execution_mode="stateful"`` with registered
+MEALPY classes. Independent, weighted, sequential and stacking ensembles
+default to ``black_box``. Stateful stages initialize once and advance that
+instance to its own quota. Each subsequent sequential stage receives new
+starts and a new random stream, even when it repeats an optimizer. A
+stacking refiner steps in decision or weight space as configured. All
+reported evaluations remain in the original problem's coordinates.
+
+Inspect ``metadata["stateful_runs"]`` for completed epochs and interruption
+flags per stage. A partial epoch contributes all measured points to the
+incumbent ledger. Only the last complete population is available for
+population transfer. If initialization itself was cut short, the best
+measured observation is available. See :doc:`compatibility` for classes
+requiring native initialization.
+
+.. literalinclude:: ../examples/52_stateful_stages.py
+   :language: python
+
 Population transfer and migration
 ---------------------------------
 
