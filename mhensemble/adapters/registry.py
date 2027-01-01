@@ -307,7 +307,23 @@ SCHEDULED_SWARMS = (
     m.WSO.OriginalWSO,
 )
 
+GROUPED_SEARCHES = (
+    m.BCO.OriginalBCO,
+    m.BSO.ImprovedBSO,
+    m.BSO.OriginalBSO,
+    m.COA.OriginalCOA,
+    m.EHO.OriginalEHO,
+    m.FLA.OriginalFLA,
+    m.HGSO.OriginalHGSO,
+    m.SFO.ImprovedSFO,
+    m.SFO.OriginalSFO,
+    m.SMO.DevSMO,
+    m.THRO.OriginalTHRO,
+    m.TLO.ImprovedTLO,
+)
+
 STATEFUL_CLASSES = (
+    *GROUPED_SEARCHES,
     *SCHEDULED_SWARMS,
     *MEMORY_SWARMS,
     *MULTIPHASE_SWARMS,
@@ -334,6 +350,53 @@ IN_PLACE_TRIALS = (m.TWO.OriginalTWO, m.TWO.EnhancedTWO, m.FFA.MLFA_GD)
 _SHADE_MEMORY = ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f", "k_counter")
 EPOCH_STATE = MappingProxyType(
     {
+        m.COA.OriginalCOA: ("pop_group",),
+        m.EHO.OriginalEHO: ("pop_group",),
+        m.HGSO.OriginalHGSO: (
+            "pop_group",
+            "p_best",
+            "H_j",
+        ),
+        m.BSO.ImprovedBSO: (
+            "pop_group",
+            "centers",
+        ),
+        m.BSO.OriginalBSO: (
+            "pop_group",
+            "centers",
+        ),
+        m.FLA.OriginalFLA: (
+            "pop1",
+            "pop2",
+            "best1",
+            "best2",
+            "fsss",
+            "xss",
+        ),
+        m.TLO.ImprovedTLO: (
+            "teachers",
+            "teams",
+        ),
+        m.THRO.OriginalTHRO: (
+            "pop_king",
+            "pop_tianji",
+        ),
+        m.SMO.DevSMO: (
+            "groups",
+            "num_groups",
+            "local_leaders",
+            "local_limit_counts",
+            "global_limit_count",
+        ),
+        m.BCO.OriginalBCO: ("pop_local",),
+        m.SFO.OriginalSFO: (
+            "s_pop",
+            "s_gbest",
+        ),
+        m.SFO.ImprovedSFO: (
+            "s_pop",
+            "s_gbest",
+        ),
         m.DE.SADE: ("ns1", "ns2", "nf1", "nf2", "crm", "p1", "dyn_list_cr"),
         m.SHADE.DevSHADE: _SHADE_MEMORY,
         m.SHADE.DevL_SHADE: (*_SHADE_MEMORY, "dyn_pop_size"),

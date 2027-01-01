@@ -84,6 +84,11 @@ class MealpyStepAdapter:
                 "Unregistered stateful optimizer. Choose execution_mode='restart' "
                 "explicitly or use a registered MEALPY class"
             )
+        prototype = self.adapter.prototype
+        if type(prototype) is m.TLO.ImprovedTLO and prototype.pop_size % prototype.n_teachers:
+            raise ValueError(
+                "ImprovedTLO requires pop_size divisible by n_teachers for complete teams"
+            )
         self.reset()
 
     def reset(self) -> None:
@@ -105,6 +110,8 @@ class MealpyStepAdapter:
         size = self.adapter.pop_size
         if cls in (m.GWO.OGWO, m.TWO.EnhancedTWO, m.SLO.ModifiedSLO, m.SLO.ImprovedSLO):
             return 2 * size
+        if cls in (m.SFO.OriginalSFO, m.SFO.ImprovedSFO):
+            return size + self.adapter.prototype.s_size
         if cls is m.TWO.OppoTWO:
             return size + size // 2
         return size

@@ -6,7 +6,8 @@ from mealpy.utils.agent import Agent
 from mealpy.utils.target import Target
 
 from ..core.archive import Candidate
-from .registry import PARTICLE_SWARMS
+from .groups import replace_group_member
+from .registry import GROUPED_SEARCHES, PARTICLE_SWARMS
 
 
 def sort_recipients(opt: m.Optimizer, ordered: list[Agent] | None = None) -> None:
@@ -81,6 +82,8 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     if type(opt) is m.ABC.OriginalABC:
         opt.trials[i] = 0
     _swarm_memory(opt, i, agent)
+    if type(opt) in GROUPED_SEARCHES:
+        replace_group_member(opt, i, agent)
     opt.pop[i] = agent
     if type(opt) is m.AAA.OriginalAAA:
         opt.starvation[i] = 0

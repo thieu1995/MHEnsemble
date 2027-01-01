@@ -96,3 +96,11 @@ Print per-step call counts on a landscape with plateaus.
 
 .. literalinclude:: ../examples/36_swarm_schedules.py
    :language: python
+
+Nested groups and secondary populations
+---------------------------------------
+
+Migrate between uneven clusters, teaching teams and a sailfish search.
+
+.. literalinclude:: ../examples/39_nested_groups.py
+   :language: python

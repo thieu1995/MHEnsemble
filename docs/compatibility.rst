@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 258 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 270 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 143 classes have no stateful registration. The read-only
+The other 131 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -286,6 +286,25 @@ OriginalOrcaOA retains P minus one members after an epoch in MEALPY
 3.2.0. Use a nonnegative radius and ``p_percent * pop_size >= 1``
 so later sampling stays within the live population. OriginalSquirrelSA
 requires ``2 <= n_food_sources <= pop_size - 3`` for its sampling ranges.
+
+Nested groups and secondary populations
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``BCO.OriginalBCO``, ``BSO.ImprovedBSO``, ``BSO.OriginalBSO``,
+``COA.OriginalCOA``, ``EHO.OriginalEHO``, ``FLA.OriginalFLA``,
+``HGSO.OriginalHGSO``, ``SFO.ImprovedSFO``, ``SFO.OriginalSFO``, ``SMO.DevSMO``,
+``THRO.OriginalTHRO``, ``TLO.ImprovedTLO``.
+
+COA, EHO, BSO, HGSO and DevSMO locate each recipient by actual group
+length. The adapter refreshes affected centers or leaders. FLA and THRO
+update their paired populations. ImprovedTLO keeps teacher and student
+roles, including shuffled initial assignments. Its population must be
+divisible by the number of teachers. BCO resets personal memory.
+
+SFO migration targets sailfish only. The independent sardine population
+costs floor(P/pp) additional calls at initialization. The short runs use
+two clusters, clans or teachers where applicable and pp = 0.5 for SFO.
+Interrupted epochs restore auxiliary populations and leader state.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

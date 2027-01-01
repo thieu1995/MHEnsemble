@@ -18,3 +18,4 @@
 - Support 15 more swarm schedules and allow completed zero-evaluation epochs on tied populations.
 - Prevent stale target transfers from interrupted black-box runs using bounded observation storage and explicit provenance.
 - Expose a read-only registry of qualified MEALPY class names for Python and benchmark JSON and add a matched-budget variant comparison.
+- Add stateful support for 12 classes in nested groups and secondary populations.

@@ -36,6 +36,7 @@ def test_native_equivalence(cls, problem, direction):
         assert a.target.fitness == b.target.fitness
         assert b.target.fitness == pytest.approx(b.solution @ b.solution)
         for key in (
+            "age",
             "velocity",
             "strategy",
             "win",
