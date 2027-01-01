@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 270 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 281 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 131 classes have no stateful registration. The read-only
+The other 120 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -306,11 +306,34 @@ costs floor(P/pp) additional calls at initialization. The short runs use
 two clusters, clans or teachers where applicable and pp = 0.5 for SFO.
 Interrupted epochs restore auxiliary populations and leader state.
 
+Hierarchies, reefs and special initialization
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``CLCO.OriginalCLCO``, ``CRO.OCRO``, ``CRO.OriginalCRO``, ``DO.OriginalDO``,
+``HCO.OriginalHCO``, ``ICA.OriginalICA``, ``SARO.DevSARO``, ``SARO.OriginalSARO``,
+``SSpiderO.OriginalSSpiderO``, ``TPO.DevTPO``, ``WCA.OriginalWCA``.
+
+WCA and ICA locate the recipient in native rivers or empires even
+after sorting. SSpiderO updates a parental group and its weights.
+CRO occupies a vacant slot when a coral arrives. DO uses the measured
+point for the corresponding displacement agent. SARO preserves the
+second half as memory and remaps active failure counts after migration.
+
+DO and SARO start with 2P evaluations. HCO needs at least 2P calls and
+its rejection sampling may require more. DevTPO evaluates P branches of
+floor(sqrt(P)) + 1 leaves each. A migrant replaces the best leaf of the
+chosen branch and the best remaining leaf represents it. OriginalCLCO
+evaluates a central ion and P ligands. DevTPO and OriginalCLCO overwrite
+native starts, so explicit starts and restarted exchanges are rejected.
+Both accept migration after initialization. Short tests use three empires,
+SARO mu = 4 and OCRO restart_count = 2 with at least four epochs.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 
-Every class listed above was also exercised with native black-box starts,
-population extraction, a restarted island and independent outer threads.
+Tests exercise black-box population extraction and independent outer threads.
+Explicit starts and restarted islands are tested when supported. The exceptions
+above reject unsupported transfers before starting a search.
 The equivalence test uses a four-dimensional Sphere, seed 32, 12 agents
 and five epochs for minimization and maximization. Exact classes are
 checked. Tests compare every trial vector and objective value in order.
@@ -325,7 +348,7 @@ The reconstruction helper ``_new_with_parameters`` is release-specific.
 Recheck it and the full lifecycle before lifting the dependency pin.
 
 When a black-box search stops mid-generation, the population exported by
-OriginalTWO, EnhancedTWO, MLFA_GD and unverified classes can consist of
+OriginalTWO, EnhancedTWO, MLFA_GD, ICA, SSpiderO and unverified classes can consist of
 completed observations. See :doc:`execution` for the exact rule and its
 metadata. Under some inputs LARO issues a divide-by-zero warning in its
 native rank calculation. The observed trial values remained finite in

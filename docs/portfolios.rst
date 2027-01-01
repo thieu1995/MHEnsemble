@@ -104,3 +104,11 @@ Migrate between uneven clusters, teaching teams and a sailfish search.
 
 .. literalinclude:: ../examples/39_nested_groups.py
    :language: python
+
+Hierarchies, reefs and special initialization
+---------------------------------------------
+
+Check initialization costs and start support before combining native hierarchies.
+
+.. literalinclude:: ../examples/40_special_initialization.py
+   :language: python

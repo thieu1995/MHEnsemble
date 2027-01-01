@@ -49,7 +49,13 @@ def registered_model(cls, epoch=5):
     import mealpy as m
     from mealpy import BSA, CEM, GSKA, HC, IWO, WOA
 
+    if cls is m.CRO.OCRO:
+        epoch = max(4, epoch)
     overrides = {
+        m.ICA.OriginalICA: dict(empire_count=3),
+        m.SARO.OriginalSARO: dict(mu=4),
+        m.SARO.DevSARO: dict(mu=4),
+        m.CRO.OCRO: dict(restart_count=2),
         m.BSO.ImprovedBSO: dict(m_clusters=2),
         m.BSO.OriginalBSO: dict(m_clusters=2),
         m.EHO.OriginalEHO: dict(n_clans=2),

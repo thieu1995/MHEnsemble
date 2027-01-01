@@ -6,16 +6,19 @@ from mealpy.utils.agent import Agent
 from mealpy.utils.target import Target
 
 from ..core.archive import Candidate
-from .groups import replace_group_member
-from .registry import GROUPED_SEARCHES, PARTICLE_SWARMS
+from .groups import refresh_population, replace_group_member
+from .registry import GROUPED_SEARCHES, PARTICLE_SWARMS, STRUCTURED_POPULATIONS
 
 
 def sort_recipients(opt: m.Optimizer, ordered: list[Agent] | None = None) -> None:
     """Maintain slot-aligned migration state when sorting native agents."""
-    if ordered is None or type(opt) is m.DBO.OriginalDBO:
+    if ordered is None or type(opt) in (m.DBO.OriginalDBO, m.SARO.DevSARO, m.SARO.OriginalSARO):
         ordered, indices = opt.get_sorted_population(opt.pop, opt.problem.minmax)
         if type(opt) is m.DBO.OriginalDBO:
             opt._prev_positions = opt._prev_positions[indices]
+        elif type(opt) in (m.SARO.DevSARO, m.SARO.OriginalSARO):
+            counts = np.concatenate((opt.dyn_USN, np.zeros(opt.pop_size)))
+            opt.dyn_USN = counts[indices[: opt.pop_size]]
     opt.pop = ordered
 
 
@@ -84,7 +87,10 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     _swarm_memory(opt, i, agent)
     if type(opt) in GROUPED_SEARCHES:
         replace_group_member(opt, i, agent)
+    previous = opt.pop[i]
     opt.pop[i] = agent
+    if type(opt) in STRUCTURED_POPULATIONS:
+        refresh_population(opt, i, previous, agent)
     if type(opt) is m.AAA.OriginalAAA:
         opt.starvation[i] = 0
         fitness = np.array([a.target.fitness for a in opt.pop])

@@ -322,7 +322,22 @@ GROUPED_SEARCHES = (
     m.TLO.ImprovedTLO,
 )
 
+STRUCTURED_POPULATIONS = (
+    m.CLCO.OriginalCLCO,
+    m.CRO.OCRO,
+    m.CRO.OriginalCRO,
+    m.DO.OriginalDO,
+    m.HCO.OriginalHCO,
+    m.ICA.OriginalICA,
+    m.SARO.DevSARO,
+    m.SARO.OriginalSARO,
+    m.SSpiderO.OriginalSSpiderO,
+    m.TPO.DevTPO,
+    m.WCA.OriginalWCA,
+)
+
 STATEFUL_CLASSES = (
+    *STRUCTURED_POPULATIONS,
     *GROUPED_SEARCHES,
     *SCHEDULED_SWARMS,
     *MEMORY_SWARMS,
@@ -344,7 +359,14 @@ STATEFUL_BY_NAME = MappingProxyType(
 
 # These solvers write positions before calling the objective. A budget stop
 # between those writes can leave native fitness attached to a different point.
-IN_PLACE_TRIALS = (m.TWO.OriginalTWO, m.TWO.EnhancedTWO, m.FFA.MLFA_GD)
+NATIVE_STARTS_ONLY = (m.TPO.DevTPO, m.CLCO.OriginalCLCO)
+IN_PLACE_TRIALS = (
+    m.ICA.OriginalICA,
+    m.SSpiderO.OriginalSSpiderO,
+    m.TWO.OriginalTWO,
+    m.TWO.EnhancedTWO,
+    m.FFA.MLFA_GD,
+)
 
 # Additional fields that may change before a budget stop inside evolve().
 _SHADE_MEMORY = ("dyn_pop_archive", "dyn_miu_cr", "dyn_miu_f", "k_counter")
@@ -396,6 +418,52 @@ EPOCH_STATE = MappingProxyType(
         m.SFO.ImprovedSFO: (
             "s_pop",
             "s_gbest",
+        ),
+        m.WCA.OriginalWCA: (
+            "ecc",
+            "pop_best",
+            "pop_stream",
+            "streams",
+        ),
+        m.ICA.OriginalICA: (
+            "pop_empires",
+            "empires",
+            "pop_colonies",
+        ),
+        m.SSpiderO.OriginalSSpiderO: (
+            "pop_males",
+            "pop_females",
+        ),
+        m.DO.OriginalDO: ("pop_delta",),
+        m.SARO.DevSARO: ("dyn_USN",),
+        m.SARO.OriginalSARO: ("dyn_USN",),
+        m.TPO.DevTPO: (
+            "_theta",
+            "roots",
+            "pop_total",
+        ),
+        m.CLCO.OriginalCLCO: (
+            "center",
+            "stall",
+        ),
+        m.CRO.OriginalCRO: (
+            "occupied_list",
+            "occupied_idx_list",
+            "G1",
+            "dyn_Pd",
+            "occupied_position",
+        ),
+        m.CRO.OCRO: (
+            "occupied_list",
+            "occupied_idx_list",
+            "G1",
+            "dyn_Pd",
+            "reset_count",
+            "occupied_position",
+        ),
+        m.HCO.OriginalHCO: (
+            "vec",
+            "pop_p",
         ),
         m.DE.SADE: ("ns1", "ns2", "nf1", "nf2", "crm", "p1", "dyn_list_cr"),
         m.SHADE.DevSHADE: _SHADE_MEMORY,

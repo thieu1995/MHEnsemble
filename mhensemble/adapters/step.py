@@ -110,6 +110,12 @@ class MealpyStepAdapter:
         size = self.adapter.pop_size
         if cls in (m.GWO.OGWO, m.TWO.EnhancedTWO, m.SLO.ModifiedSLO, m.SLO.ImprovedSLO):
             return 2 * size
+        if cls in (m.DO.OriginalDO, m.SARO.DevSARO, m.SARO.OriginalSARO, m.HCO.OriginalHCO):
+            return 2 * size
+        if cls is m.TPO.DevTPO:
+            return size * (int(np.sqrt(size)) + 1)
+        if cls is m.CLCO.OriginalCLCO:
+            return size + 1
         if cls in (m.SFO.OriginalSFO, m.SFO.ImprovedSFO):
             return size + self.adapter.prototype.s_size
         if cls is m.TWO.OppoTWO:
@@ -155,8 +161,8 @@ class MealpyStepAdapter:
         opt.check_problem(backend, seed)
         opt.check_mode_and_workers("single", None)
         opt.check_termination("start", None, None)
-        opt.initialize_variables()
         try:
+            opt.initialize_variables()
             opt.before_initialization(
                 self.adapter.prepare_starts(backend, starting_solutions, seed)
             )

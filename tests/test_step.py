@@ -188,10 +188,18 @@ def test_documented_registry():
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_partial_generation_restores_population(cls, problem):
     adapter = MealpyStepAdapter(registered_model(cls))
-    limit = adapter.initialization_cost + 1
+    initial = adapter.initialization_cost
+    if cls is m.HCO.OriginalHCO:
+        # Rejection sampling is data dependent. Measure the same native start.
+        probe = MealpyStepAdapter(registered_model(cls)).initialize(
+            {**problem, "obj_func": Counter()}, seed=6
+        )
+        initial = probe.get_nfe()
+        assert initial >= adapter.initialization_cost
+    limit = initial + 1
     adapter.initialize(problem, seed=6, max_evaluations=limit)
     before = adapter.get_population()
-    assert before and adapter.get_nfe() == adapter.initialization_cost
+    assert before and adapter.get_nfe() == initial
     adapter.step()
     assert len(problem["obj_func"].calls) == adapter.get_nfe() == limit
     if adapter.interrupted:

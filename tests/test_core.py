@@ -194,16 +194,27 @@ def test_verified_black_box(cls, problem):
     x = np.zeros((12, 4))
     x[1:] = np.random.default_rng(24).uniform(-3, 3, (11, 4))
     original = x.copy()
-    p = adapter.solve(problem, max_evaluations=4000, seed=24, starting_solutions=x)
-    assert p.fitness == 0 and np.array_equal(x, original)
+    if adapter.supports_starts:
+        p = adapter.solve(problem, max_evaluations=4000, seed=24, starting_solutions=x)
+        assert p.fitness == 0 and np.array_equal(x, original)
+    else:
+        with pytest.raises(ValueError, match="starting_solutions"):
+            adapter.solve(problem, max_evaluations=4000, seed=24, starting_solutions=x)
+        p = adapter.solve(problem, max_evaluations=4000, seed=24)
+        assert p.fitness == min(y for _, y in problem["obj_func"].calls)
     final_size = {
         m.SHADE.OriginalL_SHADE: 4,
         m.HC.OriginalHC: 50,
         m.ORCA.OriginalOrcaOA: 11,
         m.SA.OriginalSA: 2,
         m.SA.GaussianSA: 2,
+        m.SARO.DevSARO: 24,
+        m.SARO.OriginalSARO: 24,
     }.get(cls, 12)
-    assert len(adapter.population) == final_size and len(adapter.history.list_global_best_fit) == 3
+    assert (
+        len(adapter.population) == final_size
+        and len(adapter.history.list_global_best_fit) == source.epoch
+    )
     assert all(xx @ xx == pytest.approx(y) for xx, y in adapter.population)
     assert adapter.nfe == len(problem["obj_func"].calls)
     assert source.problem is None and source.pop is None
@@ -265,6 +276,11 @@ def test_threaded_restart_compatibility(cls, problem):
         seed=25,
         max_evaluations=105,
     )
+    if not MealpyAdapter(base).supports_starts:
+        with pytest.raises(ValueError, match="Restart"):
+            model.solve(problem)
+        assert not problem["obj_func"].calls
+        return
     result = model.solve(problem)
     verify(result, problem, 105)
     assert result.migration_history and result.nfe == 105

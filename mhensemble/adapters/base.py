@@ -13,7 +13,13 @@ from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, integer
 from ..core.evaluator import ObjectiveEvaluator
 from ..core.problem import normalize, repair
-from .registry import IN_PLACE_TRIALS, PARTICLE_SWARMS, STATEFUL_BY_NAME, STATEFUL_CLASSES
+from .registry import (
+    IN_PLACE_TRIALS,
+    NATIVE_STARTS_ONLY,
+    PARTICLE_SWARMS,
+    STATEFUL_BY_NAME,
+    STATEFUL_CLASSES,
+)
 
 
 class _TransferWindow:
@@ -98,6 +104,7 @@ class MealpyAdapter(OptimizerAdapter):
             2 <= optimizer.n_food_sources <= optimizer.pop_size - 3
         ):
             raise ValueError("OriginalSquirrelSA needs 2 <= n_food_sources <= pop_size - 3")
+        self.supports_starts = type(optimizer) not in NATIVE_STARTS_ONLY
         self.prototype = optimizer
         self.model = None
         self.best = None
@@ -120,6 +127,10 @@ class MealpyAdapter(OptimizerAdapter):
         The position and velocity streams are independent in MEALPY 3.2.0.
         Sampling starts on a local problem leaves the optimizer stream intact.
         """
+        if starting_solutions is not None and not self.supports_starts:
+            raise ValueError(
+                f"{type(self.prototype).__name__} requires native initialization and ignores starting_solutions"
+            )
         if type(self.prototype) not in PARTICLE_SWARMS:
             return starting_solutions
         if starting_solutions is None:
