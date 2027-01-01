@@ -56,11 +56,11 @@ Resuming a standalone native epoch
 -----------------------------------
 
 A standalone ``MealpyStepAdapter`` takes an in-memory checkpoint when a
-call cap could interrupt evolution. On exhaustion the last complete
+call cap could interrupt initialization or evolution. On exhaustion the last complete
 population is restored. The ledger keeps the best trial and all costs.
 Before calling ``finalize()``, inspect ``can_resume``. Supply the new
-**cumulative** limit to ``resume(max_evaluations=...)``. It attempts one
-epoch and returns the same completion flag as ``step()``. At an exact
+**cumulative** limit to ``resume(max_evaluations=...)``. It attempts to
+finish initialization or one epoch and returns a completion flag. At an exact
 boundary this starts the next epoch. Another interruption retains the
 longer prefix. Continue with ``run_steps`` as usual.
 
@@ -75,11 +75,23 @@ state or change the objective between attempts. Replaying a prefix
 costs native computation and O(P d) storage for P measured proposals of
 dimension d. The prefix is released on completion or reset.
 
-This interface requires successful initialization and an adapter-owned
-budget. It cannot extend a coordinator's shared limit, an explicit
-source ceiling, or a finalized run. The single-task registry is tested
-against uninterrupted trajectories at a first evaluation boundary.
-One-trial epochs may finish exactly at that boundary.
+When the cap interrupts population creation, ``get_best()`` still returns
+the best measured point and ``get_population()`` stays empty until
+initialization succeeds. The adapter saves the original random streams
+and prepared starting positions. Resuming completes the native initializer
+on the same optimizer, including auxiliary populations. A successful
+initialization leaves ``epoch == 0``. If the new cap exactly matches the
+initialization cost, raise it again with ``resume`` to enter epoch one.
+If calls remain, use ``step`` or ``run_steps``.
+
+This interface requires an adapter-owned budget. It cannot extend a
+coordinator's shared limit, an explicit source ceiling, or a finalized
+run. The single-task registry is tested against uninterrupted trajectories
+during initialization and at a first evolution boundary. One-trial
+epochs may finish exactly at that boundary.
+
+.. literalinclude:: ../examples/67_resume_initialization.py
+   :language: python
 
 .. literalinclude:: ../examples/62_resume_epoch.py
    :language: python

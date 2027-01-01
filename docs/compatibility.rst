@@ -585,7 +585,8 @@ early. An explicit stage or island allocation can leave unused calls.
 Specify enough epochs and inspect actual costs before comparing methods.
 
 **Can a partial epoch resume?** A standalone ``MealpyStepAdapter``
-can resume under a larger cumulative evaluation budget. Inspect
+can finish interrupted initialization or evolution under a larger
+cumulative evaluation budget. Inspect
 ``can_resume`` before calling ``resume``. A shared budget is controlled
 by the ensemble. See :doc:`execution` for the replay checks. For a planned
 pause in a single-worker ensemble or ordered asynchronous island run use

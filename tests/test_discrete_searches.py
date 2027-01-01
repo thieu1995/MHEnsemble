@@ -149,11 +149,12 @@ def test_exchange_and_parallel_discrete(cls, mode):
 
 
 @pytest.mark.parametrize("cls", DISCRETE_SEARCHES)
-def test_resume_discrete_epoch(cls):
+@pytest.mark.parametrize("during_initialization", [False, True])
+def test_resume_discrete_epoch(cls, during_initialization):
     model = registered_model(cls)
     p = instance(cls)
     direct = MealpyStepAdapter(model).initialize(p, seed=32)
-    cap = direct.get_nfe() + 1
+    cap = 1 if during_initialization else direct.get_nfe() + 1
     direct.run_steps(5)
     q = instance(cls)
     resumed = MealpyStepAdapter(model).initialize(q, seed=32, max_evaluations=cap)

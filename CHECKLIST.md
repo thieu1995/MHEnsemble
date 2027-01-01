@@ -101,6 +101,9 @@ and step semantics separate. No publication or remote changes.
 - [x] Recover [concurrent checkpoints](examples/66_parallel_checkpoint.py)
   in threads and spawned processes with exact call counts, repeated stops,
   replayed schedules, periodic snapshots and full validation before new work.
+- [x] [Resume population initialization](examples/67_resume_initialization.py)
+  across the single-task registry, including auxiliary populations, binary
+  trees, permutations and repaired user starts.
 
 ## Local verification for 0.1.0
 

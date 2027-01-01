@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Resume interrupted native initialization with saved starts, per-variable generators and auxiliary populations.
 - Checkpoint concurrent ordered island searches and validate all recorded streams before live work resumes.
 - Record completion-driven asynchronous publication schedules and replay them on fresh searches.
 - Add deterministic asynchronous publication across threads and processes and forward interrupted restart reasons from workers.

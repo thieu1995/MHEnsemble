@@ -71,7 +71,7 @@ def capabilities(optimizer) -> Capabilities:
 
 
 class _EpochTrace:
-    """Replay only the ordered, already measured prefix of one native evolve call."""
+    """Replay the measured prefix of one native initialization or evolve call."""
 
     def __init__(self, objective, budget: EvaluationBudget):
         self.objective = objective
@@ -119,6 +119,15 @@ class _EpochTrace:
         return value
 
 
+@dataclass
+class _Initialization:
+    """Keep caller-provided starts and the prepared positions across interruptions."""
+
+    seed: int | None
+    starts: object
+    prepared: bool = False
+
+
 class _EpochCheckpoint:
     """Snapshot mutable state without copying an entire optimization history."""
 
@@ -148,7 +157,9 @@ class _EpochCheckpoint:
         state = {k: getattr(opt, k) for k in keys if k not in self.missing}
         # Intermediate updates with save=False can replace the latest record.
         self.lengths = {k: len(getattr(opt.history, k)) for k in self._tails}
-        tails = {k: getattr(opt.history, k)[-1] for k in self._tails}
+        tails = {k: getattr(opt.history, k)[-1] for k, n in self.lengths.items() if n}
+        self.problem = opt.problem
+        self.dimensions = (opt.problem._n_objs, deepcopy(opt.problem.obj_weights))
         self.state, self.tails = deepcopy((state, tails))
         self.variables = [deepcopy(v.generator.bit_generator.state) for v in opt.problem.bounds]
 
@@ -159,10 +170,13 @@ class _EpochCheckpoint:
                 delattr(opt, key)
         for key, value in self.state.items():
             setattr(opt, key, value)
-        for key, value in self.tails.items():
+        for key, length in self.lengths.items():
             entries = getattr(opt.history, key)
-            del entries[self.lengths[key] :]
-            entries[-1] = value
+            del entries[length:]
+            if length:
+                entries[-1] = self.tails[key]
+        opt.problem = self.problem
+        opt.problem._n_objs, opt.problem.obj_weights = self.dimensions
         for var, state in zip(opt.problem.bounds, self.variables, strict=True):
             var.generator.bit_generator.state = state
 
@@ -171,8 +185,8 @@ class MealpyStepAdapter:
     """Hold one initialized optimizer until termination or reset.
 
     The adapter exposes the last complete population on interruption. Standalone
-    searches can resume a partial epoch before finalization. The evaluator keeps
-    every measured observation, including improvements in an unfinished epoch.
+    searches can resume initialization or a partial epoch before finalization.
+    The evaluator keeps every observation, including partial-epoch improvements.
     """
 
     def __init__(self, optimizer):
@@ -206,6 +220,7 @@ class MealpyStepAdapter:
         self._next_origin = 0
         self._defer_sort = False
         self._trace = None
+        self._initialization: _Initialization | None = None
 
     def initialization_cost_for(self, problem) -> int:
         """Resolve dimension-dependent design sizes without calling the objective."""
@@ -267,7 +282,7 @@ class MealpyStepAdapter:
             evaluator = ObjectiveEvaluator(problem, EvaluationBudget(limit))
         name = name or type(self.adapter.prototype).__name__
         backend = evaluator.bind(name, lambda: self.ceiling, save_population=save_population)
-        if standalone:
+        if standalone and max_evaluations is not None:
             self._trace = _EpochTrace(backend.obj_func, evaluator.budget)
             backend.obj_func = self._trace
         return self._initialize_bound(backend, evaluator, name, ceiling, seed, starting_solutions)
@@ -282,19 +297,49 @@ class MealpyStepAdapter:
         opt.check_problem(backend, seed)
         opt.check_mode_and_workers("single", None)
         opt.check_termination("start", None, None)
+        starts = deepcopy(starting_solutions) if self._trace is not None else starting_solutions
+        self._initialize_population(_Initialization(seed, starts))
+        return self
+
+    def _initialize_population(self, state: _Initialization) -> bool:
+        """Advance only the initialization phase, preserving its original RNG streams."""
+        opt = self.model
+        trace = self._trace
+        if trace is not None:
+            # On interruption we expose an empty population to the caller.
+            # Native initialization expects None when it has no starts.
+            opt.pop = None
+            checkpoint = _EpochCheckpoint(opt, full=True)
+            trace.begin(opt)
         try:
             opt.initialize_variables()
-            opt.before_initialization(
-                self.adapter.prepare_starts(backend, starting_solutions, seed)
-            )
+            if not state.prepared:
+                state.starts = self.adapter.prepare_starts(opt.problem, state.starts, state.seed)
+                state.prepared = True
+            opt.before_initialization(deepcopy(state.starts) if trace is not None else state.starts)
             opt.initialization()
             opt.after_initialization()
             opt.before_main_loop()
+            if trace is not None and trace.blocked is not None:
+                raise RuntimeError("Initialization replay ended before the interrupted proposal")
         except BudgetExhausted:
+            if trace is not None:
+                checkpoint.restore(opt)
+                self._initialization = state
             self.interrupted = True
             opt.nfe_counter = self.get_nfe()
             opt.pop = []
-        return self
+            return False
+        except Exception:
+            self.finished = True
+            raise
+        finally:
+            if trace is not None:
+                trace.active = False
+        if trace is not None:
+            trace.clear()
+        self._initialization = None
+        return True
 
     def is_terminated(self) -> bool:
         """Check epoch, time and evaluation limits."""
@@ -321,18 +366,19 @@ class MealpyStepAdapter:
         )
 
     def resume(self, *, max_evaluations: int) -> bool:
-        """Extend the cumulative budget and attempt to finish one epoch.
+        """Extend the cumulative budget and finish initialization or one epoch.
 
-        Resume an interrupted standalone evolve call or start the next epoch
-        at an exact boundary. A second mid-epoch stop returns False and keeps
-        the longer measured prefix. Call before finalize().
+        Resume an interrupted initialization or evolve call. At an exact
+        boundary, start the next epoch. Return True if that phase completed,
+        or False if the longer measured prefix still ends mid-phase. Call
+        before finalize().
         """
         if not self.can_resume:
-            raise RuntimeError(
-                "Resume requires an exhausted standalone search after initialization and before finalization"
-            )
+            raise RuntimeError("Resume requires an exhausted standalone search before finalization")
         self.evaluator.budget.extend(max_evaluations)
         self.interrupted = False
+        if self._initialization is not None:
+            return self._initialize_population(self._initialization)
         return self.step()
 
     def step(self) -> bool:
@@ -526,5 +572,8 @@ class MealpyStepAdapter:
         if self.epoch and not getattr(self, "_finalized", False):
             self.model.track_optimize_process()
         self._finalized = True
+        self._initialization = None
+        if self._trace is not None:
+            self._trace.clear()
         self.finished = True
         return self.get_best()

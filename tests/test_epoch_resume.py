@@ -67,7 +67,9 @@ def test_resume_conditions_and_finalization(problem):
     step = MealpyStepAdapter(PSO.OriginalPSO(3, 10))
     assert not step.can_resume
     step.initialize(problem, seed=1, max_evaluations=7)
-    assert step.interrupted and not step.can_resume
+    assert step.interrupted and step.can_resume
+    assert step.resume(max_evaluations=10)
+    assert step.epoch == 0 and len(step.get_population()) == 10
     step.initialize(problem, seed=1, max_evaluations=20)
     assert step.step() and step.can_resume
     with pytest.raises(ValueError, match="larger"):
