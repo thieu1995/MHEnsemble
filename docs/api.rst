@@ -69,6 +69,9 @@ Adapters
 .. autoclass:: mhensemble.adapters.MealpyStepAdapter
    :members:
 
+.. autoclass:: mhensemble.adapters.MealpyMultitaskStepAdapter
+   :members:
+
 .. autoclass:: mhensemble.adapters.Capabilities
    :members:
 

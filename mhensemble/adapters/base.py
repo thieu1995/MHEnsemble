@@ -17,6 +17,8 @@ from ..core.problem import normalize, repair
 from .registry import (
     DESIGN_SEARCHES,
     IN_PLACE_TRIALS,
+    MULTITASK_BY_NAME,
+    MULTITASK_CLASSES,
     NATIVE_STARTS_ONLY,
     PARTICLE_SWARMS,
     STATEFUL_BY_NAME,
@@ -125,6 +127,8 @@ class MealpyAdapter(OptimizerAdapter):
 
     def configure_size(self, problem: mealpy.Problem) -> None:
         """Resolve the native design size on a disposable instance without evaluations."""
+        if type(self.prototype) in MULTITASK_CLASSES:
+            raise ValueError("Use MealpyMultitaskStepAdapter with at least two separate problems")
         if isinstance(self.prototype, FeasibilityMixin) and any(
             getattr(problem, key, None) is not None
             for key in ("constraints", "equality_constraints")
@@ -229,7 +233,7 @@ def make_adapter(spec: Any) -> OptimizerAdapter:
         key = spec["optimizer"]
         if isinstance(key, str):
             cls = (
-                STATEFUL_BY_NAME.get(key)
+                (STATEFUL_BY_NAME.get(key) or MULTITASK_BY_NAME.get(key))
                 if "." in key
                 else mealpy.get_all_optimizers(verbose=False).get(key)
             )

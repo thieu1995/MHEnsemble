@@ -62,6 +62,8 @@ The registry covers **398 exact classes** in MEALPY 3.2.0. This count includes v
 
 ## Measurement and research
 
+For tasks with distinct objectives, the separate [multitask example](examples/49_multitask.py) runs `MFEA.OriginalMFEA` and `MFEA.OriginalMFEAII` with one budget and an incumbent per task. Use `MealpyMultitaskStepAdapter` from `mhensemble.adapters`. These two classes are outside the single-objective registry.
+
 Initial populations, probes, refinement, restarted populations and new combinations all consume calls. Stateful exchange reuses an evaluated target within a run unless re-evaluation is requested. Exhaustion can interrupt an epoch. Inspect `result.nfe`, `termination_reason`, `optimizer_contributions`, `history` and `metadata`. Configured epochs or time limits may terminate search before the cap.
 
 [Research notes](docs/research.rst) connect the design to ensemble search, heterogeneous islands, online portfolios and trajectory-based algorithm selection. These coordination policies are MHEnsemble implementations inspired by those ideas. No performance advantage is assumed.

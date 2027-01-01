@@ -176,3 +176,12 @@ Run two route optimizers and two binary partition optimizers on separate problem
 
 .. literalinclude:: ../examples/48_discrete_islands.py
    :language: python
+
+Multifactorial search on separate tasks
+---------------------------------------
+
+Transfer a chromosome between two objectives with different dimensions.
+Each destination evaluates incoming chromosomes on its own objective.
+
+.. literalinclude:: ../examples/49_multitask.py
+   :language: python

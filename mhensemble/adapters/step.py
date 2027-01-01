@@ -22,6 +22,7 @@ from .registry import (
     DISCRETE_SEARCHES,
     DYNAMIC_STATE,
     EPOCH_STATE,
+    MULTITASK_CLASSES,
     STATEFUL_CLASSES,
 )
 
@@ -37,11 +38,16 @@ class Capabilities:
     restart_transfer: bool = True
     state_preserving_migration: bool = False
     parallel: bool = True
+    multitask_stateful: bool = False
 
 
 def capabilities(optimizer) -> Capabilities:
     """Inspect an optimizer without running it."""
     adapter = make_adapter(optimizer)
+    if isinstance(adapter, MealpyAdapter) and type(adapter.prototype) in MULTITASK_CLASSES:
+        return Capabilities(
+            black_box=False, restart_transfer=False, parallel=False, multitask_stateful=True
+        )
     step = isinstance(adapter, MealpyAdapter) and type(adapter.prototype) in STATEFUL_CLASSES
     return Capabilities(
         stateful=step,
@@ -106,7 +112,10 @@ class MealpyStepAdapter:
 
     def __init__(self, optimizer):
         self.adapter = make_adapter(optimizer)
-        if not capabilities(self.adapter).stateful:
+        support = capabilities(self.adapter)
+        if support.multitask_stateful:
+            raise ValueError("Use MealpyMultitaskStepAdapter for multiple problems")
+        if not support.stateful:
             raise ValueError(
                 "Unregistered stateful optimizer. Choose execution_mode='restart' "
                 "explicitly or use a registered MEALPY class"

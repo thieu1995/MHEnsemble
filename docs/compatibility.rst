@@ -23,7 +23,8 @@ Stateful registry
 The installed 3.2.0 release lists 401 distinct optimizer classes through
 ``mealpy.get_all_optimizers(verbose=False)``. The 398 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 3 classes have no stateful registration. The read-only
+Two additional classes require the dedicated multitask adapter. One class,
+``GWO.DS_GWO``, has no native evolution step in this release. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -479,6 +480,31 @@ a second call. Duplicate starts and exhausted finite spaces can reduce the
 number of evaluations. Use valid encodings and avoid changing the strings or
 routes in a custom repair callback. Discrete tests use homogeneous islands,
 ten-dimensional tours or bit strings and both objective directions.
+
+Multifactorial tasks
+--------------------
+
+``MFEA.OriginalMFEA`` and ``MFEA.OriginalMFEAII`` require at least two
+problems. These classes are registered separately in ``MULTITASK_CLASSES``.
+Inspect ``capabilities(model).multitask_stateful``. A single portfolio
+cannot rank incumbents belonging to different objectives.
+
+Use :class:`mhensemble.adapters.MealpyMultitaskStepAdapter` with a sequence
+of problem dictionaries or Problem objects. Each has an independent
+objective context. T tasks of size P need TP initialization calls and
+T times floor(P/2) calls per full epoch. One limit spans all tasks.
+A partial epoch preserves the previous populations and reports the best
+actual evaluation for each task. Partial initialization can leave later
+tasks unobserved, with a result of ``None``. Task order follows the input.
+
+Optional starts have shape (T, P, D) where D is the largest dimension.
+Each element is a unit coordinate. Transfer uses ``get_chromosomes(i)``
+and ``inject_chromosomes(j, rows)``. The native decoder maps the rows to
+destination j. The objective is evaluated there and the best P are kept.
+No objective value is copied between tasks. Tests compare odd and even
+parent pools, mixed objective directions, three unequal FloatVar tasks,
+the learned mating matrix and the complete native task trajectories.
+See :doc:`portfolios` for a two-task example.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

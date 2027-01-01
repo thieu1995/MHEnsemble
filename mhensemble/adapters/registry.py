@@ -477,6 +477,10 @@ DISCRETE_SEARCHES = (
     m.BSPGA.OriginalBSPGA,
 )
 
+# These classes return one incumbent per objective, outside a single portfolio.
+MULTITASK_CLASSES = (m.MFEA.OriginalMFEA, m.MFEA.OriginalMFEAII)
+MULTITASK_BY_NAME = MappingProxyType({f"MFEA.{cls.__name__}": cls for cls in MULTITASK_CLASSES})
+
 STATEFUL_CLASSES = (
     *DISCRETE_SEARCHES,
     *ADAPTIVE_POPULATIONS,
@@ -629,6 +633,7 @@ EPOCH_STATE = MappingProxyType(
             "vec",
             "pop_p",
         ),
+        **{cls: ("subpopulations", "rmp_matrix") for cls in MULTITASK_CLASSES},
         m.DE.SADE: ("ns1", "ns2", "nf1", "nf2", "crm", "p1", "dyn_list_cr"),
         m.SHADE.DevSHADE: _SHADE_MEMORY,
         m.SHADE.DevL_SHADE: (*_SHADE_MEMORY, "dyn_pop_size"),
