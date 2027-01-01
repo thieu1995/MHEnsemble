@@ -3,13 +3,12 @@
 import mealpy as m
 import numpy as np
 import pytest
-from conftest import Counter, registered_model
+from conftest import REAL_CASES, Counter, registered_model
 
 from mhensemble import IslandEnsemble
-from mhensemble.adapters import STATEFUL_CLASSES
 
 
-@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("cls", REAL_CASES)
 def test_bidirectional_stateful_exchange(cls):
     lower = np.array([-6.0, -3.0, -7.0, -1.5])
     upper = np.array([2.0, 8.0, 3.0, 6.0])

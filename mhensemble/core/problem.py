@@ -3,7 +3,7 @@
 from copy import copy, deepcopy
 
 import numpy as np
-from mealpy import FloatVar, Problem
+from mealpy import FloatVar, PermutationVar, Problem
 
 
 def normalize(problem: dict | Problem) -> Problem:
@@ -50,4 +50,8 @@ def repair(problem: Problem, x, *, generated: bool = False) -> np.ndarray:
         raise ValueError("Repair returned a point outside the bounds")
     if (check := getattr(problem, "validate", None)) is not None and not check(x):
         raise ValueError("Solution rejected by problem validation")
+    if len(problem.bounds) == 1 and type(problem.bounds[0]) is PermutationVar:
+        # ACO passes encoded routes directly to array-indexing objectives.
+        if np.array_equal(np.sort(x), np.arange(problem.n_dims)):
+            return x.astype(int)
     return x

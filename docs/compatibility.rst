@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 396 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 398 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 5 classes have no stateful registration. The read-only
+The other 3 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -464,16 +464,32 @@ with SQP, separate constraint callbacks are rejected. Use a scalar penalty
 or repair. EsCMAgES can restart internally and translates its local mean on
 improvement. L_SHADE is a deprecated MEALPY alias for DevL_SHADE.
 
+Discrete tours and binary partitions
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``ACO.OriginalACO``, ``BSPGA.OriginalBSPGA``.
+
+ACO requires one PermutationVar. Supply encoded integer indices, including
+when labels are strings. A migrant reinforces each directed edge by the
+reciprocal of its one-based rank in the receiving population, with no extra
+evaporation. This deposit is an MHEnsemble policy. BSPGA needs BinaryVar,
+a deterministic objective and at least as many possible strings as agents.
+Incoming observations populate the native visited set and prefix tree without
+a second call. Duplicate starts and exhausted finite spaces can reduce the
+number of evaluations. Use valid encodings and avoid changing the strings or
+routes in a custom repair callback. Discrete tests use homogeneous islands,
+ten-dimensional tours or bit strings and both objective directions.
+
 Verification scope
 ^^^^^^^^^^^^^^^^^^
 
 Tests exercise black-box population extraction and independent outer threads.
 Explicit starts and restarted islands are tested when supported. The exceptions
 above reject unsupported transfers before starting a search.
-The equivalence test uses a four-dimensional Sphere, seed 32, normally 12
+For the real-valued cases the equivalence test uses a four-dimensional Sphere, seed 32, normally 12
 agents (see the class overrides in ``tests/conftest.py``) and five epochs for minimization and maximization. Exact classes are
 checked. Tests compare every trial vector and objective value in order.
-Each class also exchanges two migrants in both directions with a DE island
+Each real-valued class also exchanges two migrants in both directions with a DE island
 on a shifted quadratic with unequal coordinate bounds. An additional test
 interrupts each native solve two calls beyond initialization and matches
 every exported pair against an independent objective log. JADE needs

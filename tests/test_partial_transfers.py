@@ -3,13 +3,13 @@
 import mealpy as m
 import numpy as np
 import pytest
-from conftest import Counter, registered_model, verify
+from conftest import REAL_CASES, Counter, registered_model, verify
 
 from mhensemble import SequentialEnsemble
-from mhensemble.adapters import STATEFUL_CLASSES, MealpyAdapter, MealpyStepAdapter
+from mhensemble.adapters import MealpyAdapter, MealpyStepAdapter
 
 
-@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("cls", REAL_CASES)
 def test_interrupted_population_contains_only_measured_pairs(cls, problem):
     native = registered_model(cls)
     cap = MealpyStepAdapter(native).initialization_cost_for(problem) + 2

@@ -58,7 +58,7 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 
 Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. See the [verified class registry](docs/compatibility.rst) for the exact MEALPY classes and [runnable portfolios](docs/portfolios.rst) for family-specific examples. Inspect an instance with `mhensemble.adapters.capabilities(optimizer)` or import `STATEFUL_CLASSES` from `mhensemble.adapters`. Other MEALPY optimizers may work through their native solve interface. Restarting transfers positions into a fresh solve and evaluates starts again.
 
-The registry covers **396 exact classes** in MEALPY 3.2.0. This count includes variants. Tests compare every objective call against seeded native runs in both directions and check two-way migration with a DE island. Use `mhensemble.adapters.STATEFUL_BY_NAME` to look up qualified names such as `GWO.OGWO` and `PSO.CL_PSO`. The [Python example](examples/38_registered_names.py) and [benchmark configuration](benchmarks/registry.json) use the same names.
+The registry covers **398 exact classes** in MEALPY 3.2.0. This count includes variants. Tests compare every objective call against seeded native runs in both directions and check two-way migration with a DE island for real-valued cases. ACO and BSPGA have separate native and homogeneous island tests on permutations and binary strings. Use `mhensemble.adapters.STATEFUL_BY_NAME` to look up qualified names such as `GWO.OGWO` and `PSO.CL_PSO`. The [Python example](examples/38_registered_names.py) and [benchmark configuration](benchmarks/registry.json) use the same names.
 
 ## Measurement and research
 

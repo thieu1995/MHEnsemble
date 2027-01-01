@@ -4,6 +4,11 @@ import numpy as np
 import pytest
 from mealpy import DE, PSO, FloatVar
 
+from mhensemble.adapters.registry import DISCRETE_SEARCHES, STATEFUL_CLASSES
+
+# Binary and permutation models have their own native equivalence suite.
+REAL_CASES = tuple(c for c in STATEFUL_CLASSES if c not in DISCRETE_SEARCHES)
+
 
 class Counter:
     def __init__(self, fn=lambda x: x @ x):

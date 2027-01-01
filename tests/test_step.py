@@ -1,13 +1,13 @@
 import mealpy as m
 import numpy as np
 import pytest
-from conftest import Counter, registered_model
+from conftest import REAL_CASES, Counter, registered_model
 
 from mhensemble.adapters import STATEFUL_CLASSES, MealpyStepAdapter, capabilities
 from mhensemble.core import EvaluationBudget, ObjectiveEvaluator
 
 
-@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("cls", REAL_CASES)
 @pytest.mark.parametrize("direction", ["min", "max"])
 def test_native_equivalence(cls, problem, direction):
     problem["minmax"] = direction
@@ -134,7 +134,7 @@ def test_native_equivalence(cls, problem, direction):
     assert not step.get_population() and step.get_nfe() == 0
 
 
-@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("cls", REAL_CASES)
 def test_injection(cls, problem):
     ev = ObjectiveEvaluator(problem, EvaluationBudget(4000))
     step = MealpyStepAdapter(registered_model(cls, 4)).initialize(evaluator=ev, seed=15)
@@ -185,7 +185,7 @@ def test_documented_registry():
         assert capabilities(registered_model(cls, 5)).state_preserving_migration
 
 
-@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("cls", REAL_CASES)
 def test_partial_generation_restores_population(cls, problem):
     adapter = MealpyStepAdapter(registered_model(cls))
     initial = adapter.initialization_cost_for(problem)

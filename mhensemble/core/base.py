@@ -177,7 +177,7 @@ class Run:
         if starts is not None and self.config.execution_mode == "restart":
             for row, point in zip(starts, points, strict=False):
                 if isinstance(point, Candidate) and point.provenance:
-                    transfers[row.tobytes()] = point.provenance
+                    transfers[np.asarray(row, dtype=float).tobytes()] = point.provenance
         problem = self.ev.bind(
             name,
             self.count(name) + amount,

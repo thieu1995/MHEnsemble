@@ -15,8 +15,15 @@ from ..core.budget import BudgetExhausted, EvaluationBudget, integer
 from ..core.evaluator import ObjectiveEvaluator
 from ..core.problem import normalize
 from .base import MealpyAdapter, make_adapter
+from .discrete import receive_discrete, validate_encoding
 from .migration import install_migrant, sort_recipients
-from .registry import BOUNDED_EPOCHS, DYNAMIC_STATE, EPOCH_STATE, STATEFUL_CLASSES
+from .registry import (
+    BOUNDED_EPOCHS,
+    DISCRETE_SEARCHES,
+    DYNAMIC_STATE,
+    EPOCH_STATE,
+    STATEFUL_CLASSES,
+)
 
 
 @dataclass(frozen=True)
@@ -325,6 +332,8 @@ class MealpyStepAdapter:
             raise ValueError("Use distinct valid population indices for each migrant")
         installed = 0
         for i, p in zip(indices, solutions, strict=True):
+            if type(opt) in DISCRETE_SEARCHES:
+                validate_encoding(opt, p.solution if isinstance(p, Candidate) else p)
             if not isinstance(p, Candidate) or reevaluate or not p.evaluated_for(ev.context):
                 x = p.solution if isinstance(p, Candidate) else p
                 path = p.provenance + (p.source,) if isinstance(p, Candidate) else ()
@@ -334,7 +343,11 @@ class MealpyStepAdapter:
                     break
                 p = ev.last[self.name]
                 opt.nfe_counter += 1
+                if type(opt) in DISCRETE_SEARCHES:
+                    validate_encoding(opt, p.solution)
             agent = install_migrant(opt, i, p)
+            if type(opt) in DISCRETE_SEARCHES:
+                receive_discrete(opt, agent)
             # Native Agent.copy() preserves custom data but assigns a new ID.
             # Two individuals can have identical positions and different origins.
             self._next_origin += 1

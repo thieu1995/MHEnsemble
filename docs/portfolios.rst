@@ -168,3 +168,11 @@ Inspect the live population after each native generation.
 
 .. literalinclude:: ../examples/47_adaptive_populations.py
    :language: python
+
+Discrete tours and binary partitions
+------------------------------------
+
+Run two route optimizers and two binary partition optimizers on separate problems.
+
+.. literalinclude:: ../examples/48_discrete_islands.py
+   :language: python

@@ -20,7 +20,13 @@ class Candidate:
     context: object | None = field(default=None, repr=False)
 
     def __post_init__(self):
-        x = np.array(self.solution, dtype=float, copy=True)
+        # Preserve encoded permutation indices for direct array lookup.
+        dtype = (
+            int
+            if isinstance(self.solution, np.ndarray) and self.solution.dtype.kind == "i"
+            else float
+        )
+        x = np.array(self.solution, dtype=dtype, copy=True)
         if x.ndim != 1 or not np.isfinite(x).all() or not np.isfinite(self.fitness):
             raise ValueError("Expected a finite vector and scalar fitness")
         x.setflags(write=False)

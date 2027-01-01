@@ -7,10 +7,10 @@ from time import sleep
 import mealpy as m
 import numpy as np
 import pytest
-from conftest import Counter, registered_model, verify
+from conftest import REAL_CASES, Counter, registered_model, verify
 
 import mhensemble as mh
-from mhensemble.adapters import STATEFUL_CLASSES, MealpyAdapter, MealpyStepAdapter, OptimizerAdapter
+from mhensemble.adapters import MealpyAdapter, MealpyStepAdapter, OptimizerAdapter
 from mhensemble.core import BudgetExhausted, allocate
 from mhensemble.core.problem import normalize
 
@@ -188,7 +188,7 @@ def test_identifiers_and_settings(models, problem):
         mh.IndependentEnsemble([m.DE.JADE(5, 5)]).solve(problem)
 
 
-@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("cls", REAL_CASES)
 def test_verified_black_box(cls, problem):
     source = registered_model(cls, 3)
     adapter = MealpyAdapter(source)
@@ -268,7 +268,7 @@ def test_cross_context_reevaluation(problem, models):
         b.inject_solutions([incoming, incoming], [0, 0])
 
 
-@pytest.mark.parametrize("cls", STATEFUL_CLASSES)
+@pytest.mark.parametrize("cls", REAL_CASES)
 def test_threaded_restart_compatibility(cls, problem):
     base = registered_model(cls, 60)
     independent = mh.IndependentEnsemble([base, base], n_jobs=2, seed=23, max_evaluations=90)
