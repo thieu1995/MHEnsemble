@@ -10,6 +10,7 @@ from mealpy import Problem
 
 from .archive import Candidate, EliteArchive
 from .budget import BudgetExhausted, EvaluationBudget
+from .checkpoint import CheckpointJournal
 from .problem import normalize, repair
 from .result import EnsembleHistory
 
@@ -63,6 +64,7 @@ class ObjectiveEvaluator:
         self.context = object()
         self._lock = Lock()
         self._completed = Counter()
+        self.journal: CheckpointJournal | None = None
 
     def register(self, name: str) -> None:
         """Register a distinct origin before execution."""
@@ -101,7 +103,17 @@ class ObjectiveEvaluator:
             stage.stopped = True
             raise BudgetExhausted("stage_patience")
         x = repair(self.problem, solution, generated=generated)
+        restored = None
+        if (
+            self.journal is not None
+            and not self.budget.reason
+            and (ceiling is None or self.budget.counts.get(name, 0) < ceiling)
+        ):
+            restored = self.journal.before(name, x, provenance)
         call = self.budget.claim(name, ceiling)
+        if restored is not None:
+            self.record_observation(name, call, x, restored, provenance, stage)
+            return restored
         try:
             value = np.asarray(self.problem.obj_func(x.copy()))
             if value.size != 1 or value.dtype.kind not in "buif" or not np.isfinite(value).all():
@@ -113,6 +125,8 @@ class ObjectiveEvaluator:
             self.record_failure(name)
             raise
         self.record_observation(name, call, x, fit, provenance, stage)
+        if self.journal is not None:
+            self.journal.append(name, x, provenance, fit)
         return fit
 
     def record_failure(self, name: str) -> None:

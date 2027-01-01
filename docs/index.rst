@@ -22,6 +22,7 @@ before introducing transfers or online decisions.
    bandit
    learned
    execution
+   checkpoints
    extensions
    visualization
    benchmarking

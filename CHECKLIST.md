@@ -86,10 +86,12 @@ and step semantics separate. No publication or remote changes.
 - [x] Compare [external counters](examples/61_worker_budget_audit.py)
   with all three execution schedules. Preserve the seed and failed
   invocation count when a process error disables an optimizer.
-
 - [x] Check [partial epoch continuation](examples/62_resume_epoch.py)
   against uninterrupted execution, including repeat stops, repair,
   restored random streams and migration before interruption.
+- [x] Compare [file recovery](examples/63_ensemble_checkpoint.py) with
+  uninterrupted runs across all nine ensembles and both modes, including
+  initialization, repeat pauses and reopening in a new interpreter.
 
 ## Local verification for 0.1.0
 

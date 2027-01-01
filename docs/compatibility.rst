@@ -587,7 +587,9 @@ Specify enough epochs and inspect actual costs before comparing methods.
 **Can a partial epoch resume?** A standalone ``MealpyStepAdapter``
 can resume under a larger cumulative evaluation budget. Inspect
 ``can_resume`` before calling ``resume``. A shared budget is controlled
-by the ensemble. See :doc:`execution` for the replay checks.
+by the ensemble. See :doc:`execution` for the replay checks. For a planned
+pause inside a single-worker ensemble use :doc:`checkpoints` with the
+original final budget.
 
 **Why is there a progress bar with logging disabled?** MEALPY 3.2.0 uses
 tqdm in its native solver. Set ``TQDM_DISABLE=1`` before starting Python

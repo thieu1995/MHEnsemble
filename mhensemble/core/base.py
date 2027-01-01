@@ -6,6 +6,7 @@ import platform
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from dataclasses import dataclass, fields, replace
+from pathlib import Path
 from time import perf_counter
 from typing import Any, ClassVar
 
@@ -17,6 +18,7 @@ from ..adapters.base import MealpyAdapter, OptimizerAdapter, make_adapter, resol
 from ..adapters.step import MealpyStepAdapter
 from .archive import Candidate
 from .budget import BudgetExhausted, EvaluationBudget, integer
+from .checkpoint import CheckpointJournal
 from .evaluator import ObjectiveEvaluator, StageProgress
 from .problem import normalize, repair
 from .result import EnsembleHistory, EnsembleResult, serializable
@@ -44,6 +46,7 @@ class Run:
         adapters: dict[str, OptimizerAdapter],
         *,
         evaluator: ObjectiveEvaluator | None = None,
+        entropy: int | None = None,
     ):
         self.config = config
         self.adapters = adapters
@@ -58,7 +61,7 @@ class Run:
         self.problem = self.ev.problem
         self.history = self.ev.history
         self.names = list(adapters)
-        root = np.random.SeedSequence(config.seed)
+        root = np.random.SeedSequence(config.seed if entropy is None else entropy)
         migration, allocation, transfer, topology, base = root.spawn(5)
         self.rng = np.random.default_rng(migration)
         self.policy = np.random.default_rng(allocation)
@@ -305,7 +308,9 @@ class Run:
             )
         reason = self.budget.reason
         if reason is None:
-            if "early_stopping" in self.metadata:
+            if self.metadata.get("checkpoint", {}).get("status") == "paused":
+                reason = "checkpoint"
+            elif "early_stopping" in self.metadata:
                 reason = "early_stopping"
             elif self.failed:
                 reason = "optimizer_error"
@@ -418,13 +423,29 @@ class BaseEnsemble(ABC):
         """Forget the previous result without altering optimizer specifications."""
         self.result_ = None
 
-    def solve(self, problem: dict | mealpy.Problem) -> EnsembleResult:
+    def solve(
+        self,
+        problem: dict | mealpy.Problem,
+        *,
+        checkpoint_path: str | Path | None = None,
+        objective_id: str | None = None,
+        pause_after: int | None = None,
+        checkpoint_interval: int | None = None,
+    ) -> EnsembleResult:
         """Optimize one scalar objective from fresh independent streams.
 
         Parameters
         ----------
         problem : dict or mealpy.Problem
             An encoded search space, direction and scalar objective.
+        checkpoint_path : path-like, optional
+            New JSON journal for a deterministic single-worker run.
+        objective_id : str, optional
+            Required with a journal. Identify the objective, data and callbacks.
+        pause_after : int, optional
+            Pause before the next call after this cumulative number of evaluations.
+        checkpoint_interval : int, optional
+            Write a recovery point every specified number of evaluations.
 
         Returns
         -------
@@ -436,10 +457,47 @@ class BaseEnsemble(ABC):
         RuntimeError
             If the run terminates without any valid observation.
         """
+        return self._execute(
+            problem, checkpoint_path, objective_id, pause_after, checkpoint_interval, False
+        )
+
+    def resume(
+        self,
+        problem: dict | mealpy.Problem,
+        checkpoint_path: str | Path,
+        *,
+        objective_id: str,
+        pause_after: int | None = None,
+        checkpoint_interval: int | None = None,
+    ) -> EnsembleResult:
+        """Reconstruct a paused run and continue with its original total budget.
+
+        Supply the same problem, objective identifier and configuration as in
+        solve. The checkpoint stores measurements, never executable objects.
+        Restored calls contribute to cumulative counts but do not invoke the
+        objective again. Runtime measures this invocation, including replay.
+        """
+        return self._execute(
+            problem, checkpoint_path, objective_id, pause_after, checkpoint_interval, True
+        )
+
+    def _execute(
+        self, problem, path, objective_id, pause_after, interval, resume: bool
+    ) -> EnsembleResult:
         self.reset()
         self.validate_parameters()
-        run = Run(self, problem, resolve(self.optimizers))
-        self._optimize(run)
+        journal = None
+        if path is not None:
+            journal = CheckpointJournal(self, path, objective_id, pause_after, interval, resume)
+        elif resume or any(v is not None for v in (objective_id, pause_after, interval)):
+            raise ValueError("Checkpoint options require checkpoint_path")
+        run = Run(
+            self, problem, resolve(self.optimizers), entropy=journal.entropy if journal else None
+        )
+        if journal is not None:
+            journal.execute(run)
+        else:
+            self._optimize(run)
         self.result_ = run.result()
         if self.verbose:
             logger.info(self.result_.summary())
