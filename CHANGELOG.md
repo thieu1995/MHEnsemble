@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Track stage-local incumbents and forward savings after evaluation-based stage patience stops.
+
 - Support stateful execution for independent, weighted, sequential and all four stacking strategies.
 
 - Introduced nine single-objective coordination strategies, custom adapters and MEALPY integration.

@@ -7,6 +7,15 @@ receives :math:`T(P_i,x_i^*,A)` through starting positions.
 calls or ``budget_ratios``. The ``early_stopping(name, best, used)``
 callback stops the chain when true at a stage boundary.
 
+Use ``stage_patience`` to end just the current stage after that many
+consecutive calls without a strict improvement. The first observation
+establishes a baseline. Initial population calls count. Supply a positive
+integer or a sequence in stage order with ``None`` for unbounded patience.
+The next stage receives unused calls when ``redistribute=True``. A repeated
+optimizer transfers the best of its latest invocation. Overall results
+and optimizer totals still cover the entire chain. With history enabled,
+inspect ``metadata["stages"]`` for each stage's own record and stop flag.
+
 Choose ``transfer`` from ``best``, ``top_k``, ``population``, ``mixed``
 (at most half elites), ``diverse``, ``perturbed`` (Gaussian noise with
 standard deviation ``perturbation`` times bound width), ``opposition``
@@ -38,4 +47,7 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/04_sequential_ensemble.py
+   :language: python
+
+.. literalinclude:: ../examples/53_stage_patience.py
    :language: python

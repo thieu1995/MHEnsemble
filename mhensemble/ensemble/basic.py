@@ -8,10 +8,10 @@ from typing import ClassVar
 import numpy as np
 
 from ..aggregation import aggregate, weights_for
-from ..core.archive import diverse
+from ..core.archive import Candidate, diverse
 from ..core.base import Portfolio, Run
 from ..core.budget import allocate, integer, normalized
-from ..core.evaluator import improvement
+from ..core.evaluator import StageProgress, improvement
 from ..core.problem import continuous
 
 
@@ -147,10 +147,10 @@ class SequentialEnsemble(Portfolio):
     perturbation: float = 0.05
     redistribute: bool = True
     early_stopping: Callable | None = None
+    stage_patience: int | Sequence[int | None] | None = None
 
-    def _transfer(self, run: Run, previous: str, size: int):
-        best = run.ev.bests[previous]
-        pop = sorted(run.population[previous], key=lambda p: run.ev.sign * p.fitness)
+    def _transfer(self, run: Run, best: Candidate, size: int):
+        pop = sorted(run.population[best.source], key=lambda p: run.ev.sign * p.fitness)
         k = min(self.top_k, size)
         elites = [best] + [p for p in pop if not np.array_equal(p.solution, best.solution)]
         if callable(self.transfer):
@@ -185,6 +185,19 @@ class SequentialEnsemble(Portfolio):
             raise ValueError("Stage index outside the optimizer list")
         if not np.isfinite(self.perturbation) or self.perturbation < 0:
             raise ValueError("perturbation must be nonnegative")
+        if not callable(self.transfer) and self.transfer not in (
+            "best",
+            "top_k",
+            "population",
+            "mixed",
+            "diverse",
+            "archive",
+            "perturbed",
+            "opposition",
+        ):
+            raise ValueError(f"Unknown transfer {self.transfer!r}")
+        if self.early_stopping is not None and not callable(self.early_stopping):
+            raise ValueError("early_stopping must be a callable")
         if self.transfer in ("perturbed", "opposition") and not continuous(run.problem):
             raise ValueError("Perturbation and opposition require FloatVar")
         if self.stage_budgets is not None and self.budget_ratios is not None:
@@ -197,6 +210,14 @@ class SequentialEnsemble(Portfolio):
         if not names or not set(names) <= set(run.names):
             raise ValueError("Use valid stage names or indices")
         n = len(names)
+        patience = self.stage_patience
+        if patience is None or np.isscalar(patience):
+            patience = [patience] * n
+        if len(patience) != n:
+            raise ValueError("stage_patience must match the number of stages")
+        for limit in patience:
+            if limit is not None:
+                integer(limit, "stage_patience")
         if self.stage_budgets is None:
             ratios = np.ones(n) if self.budget_ratios is None else normalized(self.budget_ratios, n)
             parts = allocate(self.max_evaluations, ratios)
@@ -206,21 +227,38 @@ class SequentialEnsemble(Portfolio):
                 raise ValueError("Stage budgets must fit the total and match stage count")
         carry = 0
         previous = None
-        for name, part in zip(names, parts, strict=True):
+        for index, (name, part, limit) in enumerate(zip(names, parts, patience, strict=True)):
             if run.budget.reason:
                 break
             amount = int(part) + carry
+            if not amount:
+                continue
             starts = (
                 None
                 if previous is None
                 else self._transfer(run, previous, run.adapters[name].pop_size)
             )
             before = run.count(name)
-            run.search(name, amount, starts)
+            progress = StageProgress(limit)
+            run.search(name, amount, starts, stage=progress)
             used = run.count(name) - before
             carry = amount - used if self.redistribute else 0
-            if used and name not in run.failed:
-                previous = name
+            if run.ev.record:
+                run.metadata.setdefault("stages", []).append(
+                    dict(
+                        index=index,
+                        source=name,
+                        requested=amount,
+                        used=used,
+                        patience=limit,
+                        stopped=progress.stopped,
+                        best=progress.best,
+                    )
+                )
+            if progress.stopped and index == n - 1:
+                run.metadata["early_stopping"] = name
+            if progress.best is not None and name not in run.failed:
+                previous = progress.best
                 if self.early_stopping and self.early_stopping(name, run.ev.best, used):
                     run.metadata["early_stopping"] = name
                     break

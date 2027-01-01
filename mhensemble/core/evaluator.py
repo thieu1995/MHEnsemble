@@ -2,13 +2,14 @@
 
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from threading import Lock
 
 import numpy as np
 from mealpy import Problem
 
 from .archive import Candidate, EliteArchive
-from .budget import EvaluationBudget
+from .budget import BudgetExhausted, EvaluationBudget
 from .problem import normalize, repair
 from .result import EnsembleHistory
 
@@ -16,6 +17,24 @@ from .result import EnsembleHistory
 def improvement(old: float, new: float, sign: int) -> float:
     """Nonnegative direction-correct change, saturated at float limits."""
     return min(max(0.0, sign * (float(old) - float(new))), float(np.finfo(float).max))
+
+
+@dataclass
+class StageProgress:
+    """Track one invocation independently from cumulative per-optimizer results."""
+
+    patience: int | None = None
+    best: Candidate | None = None
+    stale: int = 0
+    stopped: bool = False
+
+    def observe(self, point: Candidate, sign: int) -> None:
+        """Count consecutive calls without a new stage record."""
+        if self.best is None or sign * point.fitness < sign * self.best.fitness:
+            self.best = point
+            self.stale = 0
+        else:
+            self.stale += 1
 
 
 class ObjectiveEvaluator:
@@ -143,16 +162,28 @@ class ObjectiveEvaluator:
         transform: Callable | None = None,
         save_population: bool = False,
         transfers: dict | None = None,
+        stage: StageProgress | None = None,
     ) -> Problem:
         """Create a run-local backend problem, optionally mapped from a latent space."""
         self.register(name)
         backend = normalize(self.problem if space is None else space)
 
         def objective(x):
+            if (
+                stage is not None
+                and stage.patience is not None
+                and stage.stale >= stage.patience
+                and not self.budget.reason
+                and (ceiling is None or self.budget.counts[name] < ceiling)
+            ):
+                stage.stopped = True
+                raise BudgetExhausted("stage_patience")
             if transform is not None:
                 return self.evaluate(name, transform(x), ceiling, generated=True)
             path = transfers.pop(np.asarray(x, dtype=float).tobytes(), ()) if transfers else ()
             value = self.evaluate(name, x, ceiling, provenance=path)
+            if stage is not None:
+                stage.observe(self.last[name], self.sign)
             if isinstance(x, np.ndarray) and x.flags.writeable:
                 x[:] = self.last[name].solution
             return value

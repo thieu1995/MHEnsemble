@@ -17,7 +17,7 @@ from ..adapters.base import MealpyAdapter, OptimizerAdapter, make_adapter, resol
 from ..adapters.step import MealpyStepAdapter
 from .archive import Candidate
 from .budget import BudgetExhausted, EvaluationBudget, integer
-from .evaluator import ObjectiveEvaluator
+from .evaluator import ObjectiveEvaluator, StageProgress
 from .problem import normalize, repair
 from .result import EnsembleHistory, EnsembleResult, serializable
 
@@ -168,7 +168,15 @@ class Run:
                 )
 
     def search(
-        self, name: str, amount: int, points=None, *, adapter=None, space=None, transform=None
+        self,
+        name: str,
+        amount: int,
+        points=None,
+        *,
+        adapter=None,
+        space=None,
+        transform=None,
+        stage: StageProgress | None = None,
     ):
         """Run one fresh stage under an absolute call ceiling."""
         if amount <= 0 or self.budget.reason or name in self.failed:
@@ -190,6 +198,7 @@ class Run:
             transform=transform,
             save_population=self.config.save_population,
             transfers=transfers,
+            stage=stage,
         )
         stepped = self.config.execution_mode == "stateful"
         with self.segment(name, amount, "stage" if stepped else "solve"):
@@ -216,8 +225,9 @@ class Run:
                 replace(p, solution=repair(self.problem, transform(p.solution), generated=True))
                 for p in pop
             ]
-        if not pop and name in self.ev.bests:
-            pop = [self.ev.bests[name]]
+        fallback = stage.best if stage is not None else self.ev.bests.get(name)
+        if not pop and fallback is not None:
+            pop = [fallback]
         self.observe(name, pop)
         history = step.model.history if stepped else backend.history
         if history is not None and self.ev.record:
