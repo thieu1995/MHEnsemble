@@ -45,3 +45,9 @@ Runnable examples
 
 .. literalinclude:: ../examples/11_bandit_ensemble.py
    :language: python
+
+The first pull for each optimizer uses the same protected reservations
+as :doc:`adaptive`. A whole epoch may spend spare calls, but cannot
+consume the other arms' first-pull targets. The reported
+``metadata["bandit"]["warmup_truncated"]`` also flags partial
+initialization or an incomplete requested warm-up.

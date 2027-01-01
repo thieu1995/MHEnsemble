@@ -56,6 +56,8 @@ class BanditPolicy:
             or strength < 0
         ):
             raise ValueError("Invalid exploration probability, strength or discount")
+        if method == "softmax" and (not np.isfinite(temperature) or temperature <= 0):
+            raise ValueError("temperature must be positive and finite")
         self.method = method
         self.strength = strength
         self.epsilon = epsilon

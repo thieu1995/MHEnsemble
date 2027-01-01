@@ -156,7 +156,7 @@ class ObjectiveEvaluator:
     def bind(
         self,
         name: str,
-        ceiling: int | None = None,
+        ceiling: int | Callable[[], int | None] | None = None,
         *,
         space: Problem | None = None,
         transform: Callable | None = None,
@@ -169,19 +169,20 @@ class ObjectiveEvaluator:
         backend = normalize(self.problem if space is None else space)
 
         def objective(x):
+            limit = ceiling() if callable(ceiling) else ceiling
             if (
                 stage is not None
                 and stage.patience is not None
                 and stage.stale >= stage.patience
                 and not self.budget.reason
-                and (ceiling is None or self.budget.counts[name] < ceiling)
+                and (limit is None or self.budget.counts[name] < limit)
             ):
                 stage.stopped = True
                 raise BudgetExhausted("stage_patience")
             if transform is not None:
-                return self.evaluate(name, transform(x), ceiling, generated=True)
+                return self.evaluate(name, transform(x), limit, generated=True)
             path = transfers.pop(np.asarray(x, dtype=float).tobytes(), ()) if transfers else ()
-            value = self.evaluate(name, x, ceiling, provenance=path)
+            value = self.evaluate(name, x, limit, provenance=path)
             if stage is not None:
                 stage.observe(self.last[name], self.sign)
             if isinstance(x, np.ndarray) and x.flags.writeable:

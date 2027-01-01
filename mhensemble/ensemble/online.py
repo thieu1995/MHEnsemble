@@ -45,12 +45,12 @@ class Trajectories:
             )
         )
 
-    def pull(self, k: str, amount: int) -> dict | None:
+    def pull(self, k: str, amount: int, *, reserve: int = 0) -> dict | None:
         r = self.r
         before = r.ev.bests.get(k)
         prev_global = r.ev.best
         old_pop = r.population.get(k)
-        cost = self.engine.advance(k, amount)
+        cost = self.engine.advance(k, amount, reserve=reserve)
         if not cost or k in r.failed:
             return None
         y0 = before.fitness if before else r.ev.first[k]
@@ -126,27 +126,34 @@ class Trajectories:
         )
 
 
+def warm_targets(t: Trajectories, amount: int) -> dict[str, int]:
+    """Fund nominal initializations first and apportion any remaining shortfall."""
+    initial = np.array(list(t.engine.initial.values()))
+    missing = np.maximum(amount - initial, 0)
+    available = t.r.budget.remaining - int(initial.sum())
+    if missing.sum() > available:
+        missing = allocate(available, missing)
+    return dict(zip(t.r.names, (initial + missing).tolist(), strict=True))
+
+
+def outstanding(t: Trajectories, targets: dict[str, int], name: str) -> int:
+    """Protect calls promised to other eligible arms across native epoch boundaries."""
+    return sum(max(0, targets[k] - t.r.count(k)) for k in t.engine.active() if k != name)
+
+
 def warm_start(t: Trajectories, amount: int) -> None:
     """Fund initialization for every arm first, then top up to the requested warm-up."""
     r = t.r
-    need = [
-        max(amount, t.engine.steps[k].initialization_cost) if t.engine.stateful else amount
-        for k in r.names
-    ]
-    small = sum(need) > r.budget.remaining
-    r.metadata["warmup_truncated"] = small
-    if r.metadata.get("partial_initialization"):
-        need = [t.engine.limits[k] for k in r.names]
-    elif small:
-        need = allocate(r.budget.remaining, np.ones(len(r.names)))
-    for k, q in zip(r.names, need, strict=True):
-        if k in t.engine.active() and q:
-            t.pull(
-                k, int(min(q, t.engine.steps[k].initialization_cost) if t.engine.stateful else q)
-            )
-    for k, q in zip(r.names, need, strict=True):
-        if k in t.engine.active() and r.count(k) < q:
-            t.pull(k, int(q - r.count(k)))
+    targets = warm_targets(t, amount)
+    r.metadata["warmup_targets"] = targets
+    for phase in (t.engine.initial, targets):
+        for k in t.engine.active():
+            calls = phase[k] - r.count(k)
+            if calls > 0:
+                t.pull(k, calls, reserve=outstanding(t, targets, k))
+    r.metadata["warmup_truncated"] = bool(
+        r.metadata.get("partial_initialization") or any(r.count(k) < amount for k in r.names)
+    )
 
 
 @dataclass
@@ -179,6 +186,23 @@ class AdaptiveEnsemble(IterativeEnsemble):
         if self.stagnation is not None:
             integer(self.stagnation, "stagnation")
         allocate(interval, np.ones(n), self.min_allocation, self.max_allocation)
+        if not callable(self.allocation) and self.allocation not in (
+            "uniform",
+            "static",
+            "rank",
+            "softmax",
+            "improvement",
+            "relative",
+            "per_evaluation",
+            "success_rate",
+            "probability_matching",
+            "adaptive_pursuit",
+        ):
+            raise ValueError(f"Unknown allocation method {self.allocation!r}")
+        if self.allocation == "softmax" and (
+            not np.isfinite(self.temperature) or self.temperature <= 0
+        ):
+            raise ValueError("temperature must be positive and finite")
         if self.allocation == "static" and self.weights is None:
             raise ValueError("Static allocation requires weights")
         weights = normalized(self.weights if self.weights is not None else np.ones(n), n)
@@ -258,6 +282,7 @@ class BanditEnsemble(IterativeEnsemble):
             "rank",
         ):
             raise ValueError("Unknown reward")
+        bounded_reward(0.0, self.normalization, self.reward_scale)
         policy = BanditPolicy(
             len(run.names),
             self.policy,
@@ -269,25 +294,28 @@ class BanditEnsemble(IterativeEnsemble):
             window=self.window,
         )
         t = Trajectories(run, self.window)
-        truncated = False
+        targets = warm_targets(t, interval)
+        run.metadata["warmup_targets"] = targets
+        truncated = any(q < interval for q in targets.values())
         while names := t.engine.active():
             ids = [run.names.index(k) for k in names]
             i = min(ids, key=lambda j: policy.pulls[j])
             amount = interval
+            reserve = 0
             if policy.pulls[i] < warm:
                 policy.last_decision = "warmup"
-                untried = [j for j in ids if not policy.pulls[j]]
-                if untried and len(untried) * interval > run.budget.remaining:
-                    truncated = True
-                    amount = (
-                        t.engine.steps[run.names[i]].initialization_cost
-                        if t.engine.stateful
-                        else max(1, run.budget.remaining // len(untried))
-                    )
+                if not policy.pulls[i]:
+                    amount = targets[run.names[i]]
+                    reserve = outstanding(t, targets, run.names[i])
+                    if not amount:
+                        # All assigned calls may already belong to other arms.
+                        amount = 1
             else:
                 i = policy.select(ids)
-            event = t.pull(run.names[i], amount)
+            event = t.pull(run.names[i], amount, reserve=reserve)
             if event:
+                if policy.last_decision == "warmup" and event["used"] < interval:
+                    truncated = True
                 norm = "clip" if key in ("rank", "success_rate") else self.normalization
                 y = bounded_reward(
                     event[key], norm, 1 if key in ("rank", "success_rate") else self.reward_scale
@@ -303,7 +331,9 @@ class BanditEnsemble(IterativeEnsemble):
             pulls=policy.pulls,
             estimates=policy.estimates,
             non_greedy_selections=policy.explorations,
-            warmup_truncated=truncated or bool(np.any(policy.pulls < warm)),
+            warmup_truncated=truncated
+            or bool(run.metadata.get("partial_initialization"))
+            or bool(np.any(policy.pulls < warm)),
         )
         t.engine.finish()
 

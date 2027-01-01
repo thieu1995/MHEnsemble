@@ -41,3 +41,18 @@ Runnable examples
 
 .. literalinclude:: ../examples/10_adaptive_ensemble.py
    :language: python
+
+Tight warm-up budgets
+---------------------
+
+Adaptive and learned runs reserve calls for the other optimizers even
+when a whole epoch of the first optimizer would exceed its share.
+The first pass funds nominal initialization. The second tops up each
+arm to its target. Shortfalls after initialization are split in
+proportion to the remaining requests. The targets are available in
+``metadata["warmup_targets"]``. An arm interrupted mid-epoch retains
+its measured improvements and leaves the active set. With surplus
+budget a complete epoch may still exceed the target.
+
+.. literalinclude:: ../examples/54_fair_warmup.py
+   :language: python

@@ -52,6 +52,16 @@ requiring native initialization.
 .. literalinclude:: ../examples/52_stateful_stages.py
    :language: python
 
+Initialization reservations
+---------------------------
+
+Before the first step, stateful cooperation, islands and online
+schedulers reserve nominal initialization calls for each remaining arm.
+Some optimizers run extra trials during initialization. When such trials
+hit a reservation, the ledger keeps the observations and reports
+``metadata["partial_initialization"]``. Only fully initialized arms
+may continue. See :doc:`adaptive` for warm-up targets.
+
 Population transfer and migration
 ---------------------------------
 

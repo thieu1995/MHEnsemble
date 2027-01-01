@@ -36,6 +36,10 @@ class Engine:
                 run.metadata["partial_initialization"] = True
         elif any(not a.supports_starts for a in run.adapters.values()):
             raise ValueError("Restart execution requires starting-solution support")
+        self.initial = {
+            k: min(self.steps[k].initialization_cost, self.limits[k]) if self.stateful else 0
+            for k in run.names
+        }
 
     def active(self) -> list[str]:
         """Drop exhausted, failed and completed arms."""
@@ -53,11 +57,22 @@ class Engine:
             )
         ]
 
-    def advance(self, name: str, amount: int, *, epochs: int | None = None) -> int:
+    def advance(
+        self, name: str, amount: int, *, epochs: int | None = None, reserve: int = 0
+    ) -> int:
         """Advance by epochs or until meeting a soft call target at an epoch boundary."""
         r = self.run
         before = r.count(name)
-        amount = min(amount, r.budget.remaining, self.limits[name] - before)
+        if self.stateful and self.steps[name].model is None and r.workers == 1:
+            # Some initializers spend additional calls on trials or local search.
+            pending = sum(
+                self.initial[k]
+                for k, step in self.steps.items()
+                if k != name and step.model is None and k not in r.failed
+            )
+            reserve = max(reserve, pending)
+        ceiling = min(self.limits[name], before + r.budget.remaining - reserve)
+        amount = min(amount, ceiling - before)
         if amount <= 0:
             return 0
         completed = 0
@@ -66,21 +81,27 @@ class Engine:
             r.search(name, amount, pop or None)
         else:
             adapter = self.steps[name]
-            with r.segment(name, amount, "initialize" if adapter.model is None else "step"):
-                if adapter.model is None:
-                    adapter.initialize(
-                        evaluator=r.ev,
-                        name=name,
-                        seed=r.seed(name),
-                        ceiling=self.limits[name],
-                        save_population=r.config.save_population,
-                    )
-                if epochs is not None:
-                    completed = adapter.run_steps(epochs)
-                else:
-                    while r.count(name) - before < amount and adapter.step():
-                        completed += 1
-                r.observe(name, adapter.get_population())
+            adapter.ceiling = ceiling
+            try:
+                with r.segment(name, amount, "initialize" if adapter.model is None else "step"):
+                    if adapter.model is None:
+                        adapter.initialize(
+                            evaluator=r.ev,
+                            name=name,
+                            seed=r.seed(name),
+                            ceiling=ceiling,
+                            save_population=r.config.save_population,
+                        )
+                        if adapter.interrupted:
+                            r.metadata["partial_initialization"] = True
+                    if epochs is not None:
+                        completed = adapter.run_steps(epochs)
+                    else:
+                        while r.count(name) - before < amount and adapter.step():
+                            completed += 1
+                    r.observe(name, adapter.get_population())
+            finally:
+                adapter.ceiling = self.limits[name]
         # Pairwise selection can finish an epoch without proposing a trial on ties.
         if (
             not completed

@@ -209,7 +209,7 @@ class MealpyStepAdapter:
             limit = max_evaluations if max_evaluations is not None else 2**63 - 1
             evaluator = ObjectiveEvaluator(problem, EvaluationBudget(limit))
         name = name or type(self.adapter.prototype).__name__
-        backend = evaluator.bind(name, ceiling, save_population=save_population)
+        backend = evaluator.bind(name, lambda: self.ceiling, save_population=save_population)
         return self._initialize_bound(backend, evaluator, name, ceiling, seed, starting_solutions)
 
     def _initialize_bound(self, backend, evaluator, name, ceiling, seed, starting_solutions):
