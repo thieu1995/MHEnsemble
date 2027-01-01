@@ -28,7 +28,8 @@ Algorithm
 Interpretation and cost
 -----------------------
 
-Training returns separate objective cost. Regressor fitting consumes CPU
+See :doc:`benchmarking` for a matched-budget comparison with eight other
+strategies on held-out objective families. Training returns separate objective cost. Regressor fitting consumes CPU
 time outside the deployment budget. The example withholds two shifted
 instances from training. For generalization across families hold out
 entire families and tune hyperparameters on separate validation data.

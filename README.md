@@ -76,6 +76,7 @@ python examples/01_quickstart.py
 python examples/50_registry_audit.py
 python -m benchmarks.run --config benchmarks/smoke.json
 python -m benchmarks.run --config benchmarks/registry.json
+python -m benchmarks.run --config benchmarks/strategies.json
 python -m sphinx -W -b html docs docs/_build/html
 python -m build
 python -m twine check --strict dist/*

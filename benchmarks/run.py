@@ -5,8 +5,10 @@ import csv
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from itertools import product
 from pathlib import Path
+from time import perf_counter
 
 import mealpy as m
 import numpy as np
@@ -39,10 +41,11 @@ ENSEMBLES = {
     "island": mh.IslandEnsemble,
     "adaptive": mh.AdaptiveEnsemble,
     "bandit": mh.BanditEnsemble,
+    "learned": mh.LearnedEnsemble,
 }
 
 
-def build_method(name, config, seed):
+def build_method(name, config, seed, *, estimator=None):
     """Wrap single baselines in the same evaluation ledger as ensembles."""
     budget = config["budget"]
 
@@ -75,14 +78,86 @@ def build_method(name, config, seed):
         options.setdefault("migration_interval", 2)
     if name == "weighted":
         options.setdefault("weighting", "rank")
+    if name == "learned":
+        options["estimator"] = estimator
     return ENSEMBLES[name](models, **options, **common)
 
 
-def trial(task):
+def train_selector(config: dict) -> tuple:
+    """Fit one shared, read-only selector on disjoint objective families."""
+    training = config.get("training")
+    if not training or not all(training.get(k) for k in ("functions", "dimensions", "seeds")):
+        raise ValueError("The learned method requires training functions, dimensions and seeds")
+    for field in ("functions", "dimensions", "seeds"):
+        values = training[field]
+        if len(set(values)) != len(values):
+            raise ValueError(f"Use distinct training {field}")
+
+    def families(names):
+        return {name.removeprefix("opfunu_") for name in names}
+
+    overlap = families(training["functions"]) & families(config["functions"])
+    if overlap:
+        raise ValueError(f"Training and deployment functions overlap: {sorted(overlap)}")
+    budget = integer(training.get("budget"), "training budget")
+    model_seed = integer(training.get("model_seed"), "model_seed", 0)
+    trees = integer(training.get("trees", 32), "trees")
+    if not config.get("strategies", {}).get("learned", {}).get("save_history", True):
+        raise ValueError("Learned benchmarks require save_history to audit decisions")
+    from sklearn.ensemble import RandomForestRegressor
+
+    features, labels, records = [], [], []
+    for name in training["functions"]:
+        dims = [4] if name == "gear_ratio" else training["dimensions"]
+        for d, seed in product(dims, training["seeds"]):
+            model = build_method("learned", config, seed).set_params(max_evaluations=budget)
+            instance = problem(name, d)
+            start = perf_counter()
+            x, y, cost = model.collect_training_data(instance)
+            records.append(
+                dict(
+                    function=name,
+                    dimension=d,
+                    seed=seed,
+                    nfe=cost,
+                    rows=len(y),
+                    seconds=perf_counter() - start,
+                )
+            )
+            features.append(x)
+            labels.append(y)
+    estimator = RandomForestRegressor(
+        n_estimators=trees,
+        min_samples_leaf=2,
+        random_state=model_seed,
+        n_jobs=1,
+    )
+    start = perf_counter()
+    estimator.fit(np.vstack(features), np.concatenate(labels))
+    report = dict(
+        estimator=type(estimator).__name__,
+        parameters=estimator.get_params(),
+        fit_seconds=perf_counter() - start,
+        training_nfe=sum(r["nfe"] for r in records),
+        rows=sum(r["rows"] for r in records),
+    )
+    return estimator, records, report
+
+
+def trial(task, *, estimator=None):
     """Run one method on a fresh objective and store call-indexed observations."""
     config, function, d, method, seed = task
     p = problem(function, d)
-    result = build_method(method, config, seed).solve(p)
+    result = build_method(method, config, seed, estimator=estimator).solve(p)
+    if method == "learned":
+        predictions = [
+            {k: e[k] for k in ("source", "nfe", "used", "eligible", "predictions")}
+            for e in result.history.selections
+            if e.get("predictions") is not None
+        ]
+        if not predictions:
+            raise ValueError("Increase deployment budget beyond the selector warm-up")
+        result.metadata["selector_decisions"] = predictions
     if result.nfe != config["budget"]:
         raise ValueError(
             f"{method} used {result.nfe} calls. Increase epoch limits to match budgets"
@@ -178,9 +253,13 @@ def run(config: dict) -> list:
         )
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("Use distinct seeds")
-    methods = config.get("methods", list(OPTIMIZERS) + list(ENSEMBLES))
+    methods = config.get("methods", [*OPTIMIZERS, *(k for k in ENSEMBLES if k != "learned")])
     if not methods or len(set(methods)) != len(methods):
         raise ValueError("Use distinct methods")
+    if workers > 1 and any(
+        config.get("strategies", {}).get(k, {}).get("n_jobs", 1) > 1 for k in methods
+    ):
+        raise ValueError("Set workers=1 when using concurrent optimizers")
     jobs = [
         (config, f, d, k, s)
         for f in config["functions"]
@@ -188,8 +267,13 @@ def run(config: dict) -> list:
     ]
     out = Path(config["output"])
     out.mkdir(parents=True, exist_ok=True)
+    estimator = None
+    if "learned" in methods:
+        estimator, trajectories, report = train_selector(config)
+        export(out, "training", trajectories)
+        export(out, "training_summary", [report])
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        rows = list(pool.map(trial, jobs))
+        rows = list(pool.map(partial(trial, estimator=estimator), jobs))
     summary, ranking, paired = summarize(rows, methods)
     for name, records in [("raw", rows), ("summary", summary), ("ranking", ranking)]:
         export(out, name, records)

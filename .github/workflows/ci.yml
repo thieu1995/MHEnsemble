@@ -48,3 +48,4 @@ jobs:
           done
       - run: python -m benchmarks.run --config benchmarks/smoke.json
       - run: python -m benchmarks.run --config benchmarks/registry.json
+      - run: python -m benchmarks.run --config benchmarks/strategies.json

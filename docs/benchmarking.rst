@@ -50,3 +50,36 @@ minimization. Small smoke experiments are for integration checks only.
 
 .. literalinclude:: ../examples/25_complete_research_experiment.py
    :language: python
+
+All nine strategies with a held-out selector
+---------------------------------------------
+
+Install the ``ml`` and ``benchmark`` extras. Run the separate protocol
+to include supervised selection without changing the default smoke cost.
+
+.. code-block:: sh
+
+   python -m benchmarks.run --config benchmarks/strategies.json
+
+Before the deployment workers start, the runner collects round-robin
+trajectories on the training functions. The response for each feature
+row is the next interval's measured improvement per evaluation for that
+optimizer. One random forest fits all training rows with a fixed seed
+and a single worker. The ordered portfolio and feature definitions stay
+fixed. Only predictions are made on the held-out functions. The runner
+rejects shared function names, including the supported OPFUNU aliases
+for Sphere and Ackley. Check mathematical relationships between any
+other functions when designing a study.
+
+The ``training`` and ``training_summary`` files report the observation
+cost, numbers of rows, collection times and fitting time separately
+from ``raw`` deployment costs. For the total experiment budget add
+``training_nfe`` once to the sum of deployment calls. The learned
+method records eligible arms and predictions for every model decision.
+Use those records to audit the deployed policy.
+
+.. literalinclude:: ../benchmarks/strategies.json
+   :language: json
+
+.. literalinclude:: ../examples/58_compare_selectors.py
+   :language: python
