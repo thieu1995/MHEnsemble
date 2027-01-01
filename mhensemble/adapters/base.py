@@ -20,6 +20,7 @@ from .registry import (
     MULTITASK_BY_NAME,
     MULTITASK_CLASSES,
     NATIVE_STARTS_ONLY,
+    NO_EVOLUTION,
     PARTICLE_SWARMS,
     STATEFUL_BY_NAME,
     STATEFUL_CLASSES,
@@ -119,14 +120,20 @@ class MealpyAdapter(OptimizerAdapter):
             2 <= optimizer.n_food_sources <= optimizer.pop_size - 3
         ):
             raise ValueError("OriginalSquirrelSA needs 2 <= n_food_sources <= pop_size - 3")
-        self.supports_starts = type(optimizer) not in NATIVE_STARTS_ONLY
+        self.supports_starts = type(optimizer) not in (
+            *NATIVE_STARTS_ONLY,
+            *MULTITASK_CLASSES,
+            *NO_EVOLUTION,
+        )
         self.prototype = optimizer
         self.model = None
         self.best = None
         self.population_source = "native"
 
-    def configure_size(self, problem: mealpy.Problem) -> None:
-        """Resolve the native design size on a disposable instance without evaluations."""
+    def configure_problem(self, problem: mealpy.Problem) -> None:
+        """Validate single-task execution and resolve size without objective calls."""
+        if type(self.prototype) in NO_EVOLUTION:
+            raise ValueError(NO_EVOLUTION[type(self.prototype)])
         if type(self.prototype) in MULTITASK_CLASSES:
             raise ValueError("Use MealpyMultitaskStepAdapter with at least two separate problems")
         if isinstance(self.prototype, FeasibilityMixin) and any(
@@ -183,7 +190,7 @@ class MealpyAdapter(OptimizerAdapter):
         self.best = None
         self.population = []
         self.population_source = "native"
-        self.configure_size(problem)
+        self.configure_problem(problem)
         m = self.model = self.fresh()
         starting_solutions = self.prepare_starts(problem, starting_solutions, seed)
         window = None

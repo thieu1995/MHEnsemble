@@ -23,6 +23,7 @@ from .registry import (
     DYNAMIC_STATE,
     EPOCH_STATE,
     MULTITASK_CLASSES,
+    NO_EVOLUTION,
     STATEFUL_CLASSES,
 )
 
@@ -39,11 +40,20 @@ class Capabilities:
     state_preserving_migration: bool = False
     parallel: bool = True
     multitask_stateful: bool = False
+    unsupported_reason: str | None = None
 
 
 def capabilities(optimizer) -> Capabilities:
     """Inspect an optimizer without running it."""
     adapter = make_adapter(optimizer)
+    if isinstance(adapter, MealpyAdapter) and type(adapter.prototype) in NO_EVOLUTION:
+        return Capabilities(
+            black_box=False,
+            extraction=False,
+            restart_transfer=False,
+            parallel=False,
+            unsupported_reason=NO_EVOLUTION[type(adapter.prototype)],
+        )
     if isinstance(adapter, MealpyAdapter) and type(adapter.prototype) in MULTITASK_CLASSES:
         return Capabilities(
             black_box=False, restart_transfer=False, parallel=False, multitask_stateful=True
@@ -113,6 +123,8 @@ class MealpyStepAdapter:
     def __init__(self, optimizer):
         self.adapter = make_adapter(optimizer)
         support = capabilities(self.adapter)
+        if support.unsupported_reason:
+            raise ValueError(support.unsupported_reason)
         if support.multitask_stateful:
             raise ValueError("Use MealpyMultitaskStepAdapter for multiple problems")
         if not support.stateful:
@@ -141,7 +153,7 @@ class MealpyStepAdapter:
 
     def initialization_cost_for(self, problem) -> int:
         """Resolve dimension-dependent design sizes without calling the objective."""
-        self.adapter.configure_size(normalize(problem))
+        self.adapter.configure_problem(normalize(problem))
         return self.initialization_cost
 
     @property
@@ -201,7 +213,7 @@ class MealpyStepAdapter:
         self.name = name or type(opt).__name__
         self.ceiling = ceiling
         backend = evaluator.bind(self.name, ceiling, save_population=save_population)
-        self.adapter.configure_size(backend)
+        self.adapter.configure_problem(backend)
         opt.check_problem(backend, seed)
         opt.check_mode_and_workers("single", None)
         opt.check_termination("start", None, None)

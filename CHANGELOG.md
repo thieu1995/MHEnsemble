@@ -28,4 +28,5 @@
 - Add stateful support for 18 classes in single-point search, annealing and local derivatives.
 - Add stateful support for 11 classes in adaptive populations and split differential evolution.
 - Add stateful support for 2 classes in discrete tours and binary partitions.
+- Report the missing native evolution step for DS_GWO and guard all execution modes.
 - Add a dedicated stateful multitask adapter for both MFEA variants with a shared call limit.

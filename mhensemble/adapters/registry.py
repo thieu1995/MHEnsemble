@@ -477,6 +477,10 @@ DISCRETE_SEARCHES = (
     m.BSPGA.OriginalBSPGA,
 )
 
+NO_EVOLUTION = MappingProxyType(
+    {m.GWO.DS_GWO: "GWO.DS_GWO in MEALPY 3.2.0 has no native evolution step"}
+)
+
 # These classes return one incumbent per objective, outside a single portfolio.
 MULTITASK_CLASSES = (m.MFEA.OriginalMFEA, m.MFEA.OriginalMFEAII)
 MULTITASK_BY_NAME = MappingProxyType({f"MFEA.{cls.__name__}": cls for cls in MULTITASK_CLASSES})

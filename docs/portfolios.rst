@@ -185,3 +185,11 @@ Each destination evaluates incoming chromosomes on its own objective.
 
 .. literalinclude:: ../examples/49_multitask.py
    :language: python
+
+Check the execution interface
+-----------------------------
+
+Inspect a grouped search, a multitask optimizer and a class without a native evolution step.
+
+.. literalinclude:: ../examples/50_registry_audit.py
+   :language: python

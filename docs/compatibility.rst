@@ -91,7 +91,10 @@ in the native range for short runs. It was tested with ``feedback_max=2``.
 Stateful migration keeps replacement slots stable until the last incoming
 edge has been processed, then restores the required fitness ordering.
 DS_GWO inherits the empty base evolution method in this release and is
-excluded from stateful registration.
+excluded from stateful registration. Native single-mode tests on a sphere
+observe exactly the initial population's calls over multiple epochs.
+Both ensemble modes reject it before spending the budget. Inspect
+``capabilities(model).unsupported_reason`` for the diagnostic.
 
 Evolutionary variants
 ^^^^^^^^^^^^^^^^^^^^^

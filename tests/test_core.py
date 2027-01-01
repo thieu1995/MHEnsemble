@@ -192,7 +192,7 @@ def test_identifiers_and_settings(models, problem):
 def test_verified_black_box(cls, problem):
     source = registered_model(cls, 3)
     adapter = MealpyAdapter(source)
-    adapter.configure_size(normalize(problem))
+    adapter.configure_problem(normalize(problem))
     x = np.zeros((adapter.pop_size, 4))
     x[1:] = np.random.default_rng(24).uniform(-3, 3, x[1:].shape)
     original = x.copy()
