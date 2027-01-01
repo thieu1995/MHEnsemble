@@ -12,7 +12,7 @@ from mealpy.utils.continuous import ContinuousSearch
 
 from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, EvaluationBudget, integer
-from ..core.evaluator import ObjectiveEvaluator
+from ..core.evaluator import ObjectiveEvaluator, StageProgress
 from ..core.problem import normalize
 from .base import MealpyAdapter, make_adapter
 from .discrete import receive_discrete, validate_encoding
@@ -40,6 +40,7 @@ class Capabilities:
     state_preserving_migration: bool = False
     parallel: bool = True
     multitask_stateful: bool = False
+    post_initialization_transfer: bool = False
     unsupported_reason: str | None = None
 
 
@@ -62,6 +63,7 @@ def capabilities(optimizer) -> Capabilities:
     return Capabilities(
         stateful=step,
         injection=step,
+        post_initialization_transfer=step and not adapter.supports_starts,
         state_preserving_migration=step,
         restart_transfer=adapter.supports_starts,
         parallel=adapter.parallel_safe,
@@ -344,6 +346,18 @@ class MealpyStepAdapter:
         Raw vectors always incur objective calls. A Candidate can reuse its
         fitness only if it belongs to this evaluator's context.
         """
+        return self._inject(solutions, indices, reevaluate=reevaluate)
+
+    def inject_starts(self, points, *, stage: StageProgress | None = None) -> int:
+        """Measure transferred rows after native initialization and replace the worst slots."""
+        if self.epoch or self.model is None:
+            raise RuntimeError("Transfer starts immediately after initialization")
+        if self.is_terminated():
+            return 0
+        rows = [p.solution if isinstance(p, Candidate) and not p.provenance else p for p in points]
+        return self._inject(rows, None, reevaluate=True, stage=stage)
+
+    def _inject(self, solutions, indices, *, reevaluate: bool, stage=None) -> int:
         if self.is_terminated():
             raise RuntimeError("Injection requires a live stateful optimizer")
         opt = self.model
@@ -364,7 +378,9 @@ class MealpyStepAdapter:
                 x = p.solution if isinstance(p, Candidate) else p
                 path = p.provenance + (p.source,) if isinstance(p, Candidate) else ()
                 try:
-                    ev.evaluate(self.name, x, self.ceiling, generated=True, provenance=path)
+                    ev.evaluate(
+                        self.name, x, self.ceiling, generated=True, provenance=path, stage=stage
+                    )
                 except BudgetExhausted:
                     break
                 p = ev.last[self.name]

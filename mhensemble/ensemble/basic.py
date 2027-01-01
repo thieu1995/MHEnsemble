@@ -233,6 +233,8 @@ class SequentialEnsemble(Portfolio):
             parts = [integer(b, "stage budget", 0) for b in self.stage_budgets]
             if len(parts) != n or sum(parts) > self.max_evaluations:
                 raise ValueError("Stage budgets must fit the total and match stage count")
+        for name in names[1:]:
+            run.validate_transfer(run.adapters[name])
         carry = 0
         previous = None
         for index, (name, part, limit) in enumerate(zip(names, parts, patience, strict=True)):

@@ -24,6 +24,7 @@ class Engine:
         self.limits = limits or {k: run.budget.limit for k in run.names}
         self.stateful = run.config.execution_mode == "stateful"
         self.steps = {}
+        self.restart_setup = {k: 0 for k in run.names}
         if self.stateful:
             self.steps = {k: MealpyStepAdapter(a) for k, a in run.adapters.items()}
             sizes = [a.initialization_cost for a in self.steps.values()]
@@ -34,8 +35,11 @@ class Engine:
                 parts = allocate(run.budget.limit, [size - minimum for size in sizes], minimum)
                 self.limits = dict(zip(run.names, parts.tolist(), strict=True))
                 run.metadata["partial_initialization"] = True
-        elif any(not a.supports_starts for a in run.adapters.values()):
-            raise ValueError("Restart execution requires starting-solution support")
+        else:
+            for k, adapter in run.adapters.items():
+                run.validate_transfer(adapter)
+                if not adapter.supports_starts:
+                    self.restart_setup[k] = MealpyStepAdapter(adapter).initialization_cost
         self.initial = {
             k: min(self.steps[k].initialization_cost, self.limits[k]) if self.stateful else 0
             for k in run.names

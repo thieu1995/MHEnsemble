@@ -11,6 +11,8 @@ or when any population falls below ``diversity_threshold``.
 
 In ``restart`` mode one round allocates up to
 :math:`P_i(1+\mathrm{migration\_interval})` calls for each fresh solve.
+With ``native_transfer="inject"``, the three special initializers described
+in :doc:`execution` receive their nominal setup cost in addition.
 Exchange is at restart boundaries. Short intervals can spend most calls
 on reinitialization. With ``n_jobs > 1`` workers complete a full round
 before the coordinator selects migrants. Selection, acceptance and

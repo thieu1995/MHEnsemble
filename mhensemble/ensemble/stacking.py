@@ -73,8 +73,8 @@ class StackingEnsemble(BaseEnsemble):
         amount = (
             total - self.reserve if self.reserve else max(1, int(total * self.base_budget_ratio))
         )
-        if not latent and not final.supports_starts:
-            raise ValueError("The second-level optimizer cannot accept starting solutions")
+        if not latent:
+            run.validate_transfer(final)
         base_search(run, amount, self.budget_ratios, self.min_budget, self.redistribute)
         if run.budget.reason or run.ev.best is None:
             return

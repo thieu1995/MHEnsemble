@@ -118,6 +118,18 @@ class Run:
     def count(self, name: str) -> int:
         return self.budget.counts[name]
 
+    def validate_transfer(self, adapter: OptimizerAdapter) -> None:
+        """Validate the transfer path before spending calls on upstream stages."""
+        if adapter.supports_starts:
+            return
+        if self.config.native_transfer != "inject" or not isinstance(adapter, MealpyAdapter):
+            raise ValueError(
+                "Restart or staged transfer requires starting-solution support. "
+                "For a registered native initializer use native_transfer='inject' "
+                "with stateful stages or restart execution."
+            )
+        MealpyStepAdapter(adapter)
+
     def starts(self, name: str, points, size: int) -> np.ndarray | None:
         """Truncate in supplied order, then complete with independent random samples."""
         if points is None:
@@ -195,9 +207,15 @@ class Run:
         if amount <= 0 or self.budget.reason or name in self.failed:
             return
         backend = make_adapter(adapter or self.adapters[name])
-        if points is not None and not backend.supports_starts:
-            raise ValueError(f"{name} cannot accept starting solutions")
-        starts = self.starts(name, points, backend.pop_size)
+        inject = points is not None and not backend.supports_starts
+        if inject:
+            self.validate_transfer(backend)
+            rows = list(points)
+            if self.config.execution_mode == "restart":
+                # In a short restart, measure incoming migrants before returning residents.
+                rows.sort(key=lambda p: not bool(p.provenance))
+            rows = rows[: backend.pop_size]
+        starts = None if inject else self.starts(name, points, backend.pop_size)
         transfers = {}
         if starts is not None and self.config.execution_mode == "restart":
             for row, point in zip(starts, points, strict=False):
@@ -213,17 +231,29 @@ class Run:
             transfers=transfers,
             stage=stage,
         )
-        stepped = self.config.execution_mode == "stateful"
-        with self.segment(name, amount, "stage" if stepped else "solve"):
+        stepped = self.config.execution_mode == "stateful" or inject
+        kind = (
+            "restart_injection"
+            if inject and self.config.execution_mode == "restart"
+            else ("stage" if stepped else "solve")
+        )
+        with self.segment(name, amount, kind):
             seed = self.seed(name)
             if stepped:
                 step = MealpyStepAdapter(backend)
                 step._initialize_bound(problem, self.ev, name, ceiling, seed, starts)
-                step.run_steps(step.model.epoch)
+                if inject:
+                    installed = step.inject_starts(rows, stage=stage)
+                    self.metadata.setdefault("native_transfers", {}).setdefault(name, []).append(
+                        dict(requested=len(rows), installed=installed)
+                    )
+                if stage is None or not stage.stopped:
+                    step.run_steps(step.model.epoch)
                 step.finalize()
-                self.metadata.setdefault("stateful_runs", {}).setdefault(name, []).append(
-                    dict(epochs=step.epoch, interrupted=step.interrupted)
-                )
+                if self.config.execution_mode == "stateful":
+                    self.metadata.setdefault("stateful_runs", {}).setdefault(name, []).append(
+                        dict(epochs=step.epoch, interrupted=step.interrupted)
+                    )
             else:
                 backend.search(problem, seed, starts)
         if name in self.failed:
@@ -312,6 +342,8 @@ class BaseEnsemble(ABC):
         Absolute per-coordinate tolerance for duplicate detection.
     execution_mode : str
         Use the mode supported by the strategy and its adapters.
+    native_transfer : str
+        Use "inject" for re-evaluated transfers after a required native initialization.
     error_policy : str
         Propagate failures with "raise" or disable a failed search with "skip".
     """
@@ -327,6 +359,7 @@ class BaseEnsemble(ABC):
     archive_tolerance: float = 1e-10
     execution_mode: str = "black_box"
     error_policy: str = "raise"
+    native_transfer: str = "reject"
     modes: ClassVar[tuple] = ("black_box", "stateful")
     parallel: ClassVar[bool] = False
     result_: ClassVar[EnsembleResult | None] = None
@@ -346,6 +379,10 @@ class BaseEnsemble(ABC):
             raise ValueError("error_policy must be raise or skip")
         if self.execution_mode not in self.modes:
             raise ValueError(f"{type(self).__name__} supports execution_mode in {self.modes}")
+        if self.native_transfer not in ("reject", "inject"):
+            raise ValueError("native_transfer must be reject or inject")
+        if self.native_transfer == "inject" and self.execution_mode == "black_box":
+            raise ValueError("native_transfer='inject' requires stateful or restart execution")
         if self.n_jobs != 1 and not self.parallel:
             raise ValueError(f"{type(self).__name__} requires n_jobs=1 for ordered decisions")
 

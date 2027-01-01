@@ -67,8 +67,8 @@ Population transfer and migration
 
 The black-box adapter truncates a supplied transfer pool in order and
 fills missing rows with new encoded samples. DevTPO, OriginalCLCO and
-OriginalPSS require their own native initialization. Use stateful migration
-for those classes. BSPGA evaluates distinct starting strings.
+OriginalPSS require their own native initialization. See the transfer
+option below for these classes. BSPGA evaluates distinct starting strings.
 Stateful migration keeps the same optimizer instance, including its RNG.
 Select ``best`` for one point, ``top_k`` for up to the migration size,
 ``random``, ``tournament`` (up to three contestants), ``diverse`` or
@@ -79,6 +79,35 @@ or replaces the worst if nearest-neighbor separation increases.
 An optional ``acceptance(migrant, resident)`` can veto a proposed slot.
 Restart acceptance refers to the next starting population. Transfer of
 identical deterministic fitness earns no new incumbent improvement.
+
+Transfer after native initialization
+------------------------------------
+
+``TPO.DevTPO``, ``CLCO.OriginalCLCO`` and ``PSS.OriginalPSS`` overwrite
+ordinary starting rows. By default a requested transfer to one of these
+optimizers raises before search. Set ``native_transfer="inject"`` on a
+stateful sequential or stacking run, or on any portfolio in restart
+mode, to keep the native initialization and then measure transferred rows
+again. Other optimizers keep their usual transfer semantics.
+
+The recipient initializes its full internal state first. Up to one
+population of transferred rows replaces the worst slots using the
+registered migration handler. The remaining slots keep their native
+contents. A tree branch can keep a better resident leaf. In restart
+mode a new instance and seed are used every time. Incoming migrants are
+measured ahead of returning residents. No optimizer state is carried
+across restarts. Cooperative and island rounds add the nominal native
+initialization cost to the normal restart target for these classes.
+
+Every new observation counts, including initial populations and transferred
+rows. Short limits or stage patience can leave no time for transfers or
+evolution. Inspect ``metadata["native_transfers"]`` for requested and
+installed counts. For online policies allow for initialization, row
+evaluations and search when choosing intervals. Direct MEALPY
+``starting_solutions`` remain unsupported for these classes.
+
+.. literalinclude:: ../examples/57_native_transfers.py
+   :language: python
 
 Interrupted black-box transfers
 -------------------------------

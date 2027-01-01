@@ -187,7 +187,9 @@ class CooperativeEnsemble(IterativeEnsemble):
         def advance(names: list[str], epochs: int) -> None:
             def execute(name: str) -> int:
                 size = run.adapters[name].pop_size
-                amount = size if engine.stateful else size * (interval + 1)
+                amount = (
+                    size if engine.stateful else size * (interval + 1) + engine.restart_setup[name]
+                )
                 return engine.advance(
                     name, amount if epochs else engine.initial[name], epochs=epochs
                 )

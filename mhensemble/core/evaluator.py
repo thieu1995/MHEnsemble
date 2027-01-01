@@ -88,8 +88,18 @@ class ObjectiveEvaluator:
         *,
         generated: bool = False,
         provenance: tuple = (),
+        stage: StageProgress | None = None,
     ) -> float:
         """Evaluate an encoded point under an optional absolute per-source ceiling."""
+        if (
+            stage is not None
+            and stage.patience is not None
+            and stage.stale >= stage.patience
+            and not self.budget.reason
+            and (ceiling is None or self.budget.counts[name] < ceiling)
+        ):
+            stage.stopped = True
+            raise BudgetExhausted("stage_patience")
         x = repair(self.problem, solution, generated=generated)
         call = self.budget.claim(name, ceiling)
         try:
@@ -109,6 +119,8 @@ class ObjectiveEvaluator:
             point = Candidate(x, fit, name, call, self.budget.elapsed, provenance, self.context)
             self.register(name)
             self.last[name] = point
+            if stage is not None:
+                stage.observe(point, self.sign)
             self.first.setdefault(name, fit)
             self.archive.add(point)
             self._completed[name] += 1
@@ -170,21 +182,10 @@ class ObjectiveEvaluator:
 
         def objective(x):
             limit = ceiling() if callable(ceiling) else ceiling
-            if (
-                stage is not None
-                and stage.patience is not None
-                and stage.stale >= stage.patience
-                and not self.budget.reason
-                and (limit is None or self.budget.counts[name] < limit)
-            ):
-                stage.stopped = True
-                raise BudgetExhausted("stage_patience")
             if transform is not None:
                 return self.evaluate(name, transform(x), limit, generated=True)
             path = transfers.pop(np.asarray(x, dtype=float).tobytes(), ()) if transfers else ()
-            value = self.evaluate(name, x, limit, provenance=path)
-            if stage is not None:
-                stage.observe(self.last[name], self.sign)
+            value = self.evaluate(name, x, limit, provenance=path, stage=stage)
             if isinstance(x, np.ndarray) and x.flags.writeable:
                 x[:] = self.last[name].solution
             return value

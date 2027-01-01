@@ -330,7 +330,8 @@ its rejection sampling may require more. DevTPO evaluates P branches of
 floor(sqrt(P)) + 1 leaves each. A migrant replaces the best leaf of the
 chosen branch and the best remaining leaf represents it. OriginalCLCO
 evaluates a central ion and P ligands. DevTPO and OriginalCLCO overwrite
-native starts, so explicit starts and restarted exchanges are rejected.
+native starts. For staged transfer or restarted exchanges, opt into
+post-initialization injection as described in :doc:`execution`.
 Both accept migration after initialization. Short tests use three empires,
 SARO mu = 4 and OCRO restart_count = 2 with at least four epochs.
 
@@ -410,7 +411,7 @@ and resets age. Native OriginalCHIO can fail if a required cohort becomes
 empty, especially in small populations. Use sufficiently large populations
 or DevCHIO. TS keeps its limited tabu window, FFA appends historical guides
 and PSS always generates its own grid. PSS rejects explicit starting rows
-and restart transfer, while allowing migration after initialization.
+and allows migration or explicit transfer after initialization.
 
 Population models, active subspaces and genetic records
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -517,7 +518,9 @@ Verification scope
 Tests exercise black-box population extraction and independent outer threads
 for the single-objective registry. Explicit starts and restarted islands
 are tested where supported. DevTPO, OriginalCLCO and OriginalPSS reject
-starting rows and restart transfers. The discrete and multitask suites
+native starting rows. The capability ``post_initialization_transfer``
+marks their separately tested ``native_transfer="inject"`` path.
+The discrete and multitask suites
 use the problem types described above.
 
 For the 396 real-valued cases the equivalence test uses four-dimensional
