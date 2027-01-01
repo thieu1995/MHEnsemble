@@ -1,8 +1,21 @@
 Installation and first run
 ==========================
 
-Use Python 3.10 or newer. From a local checkout install the project with
-example dependencies.
+Use Python 3.10 or newer. Install the core package in the interpreter
+that will run the experiment.
+
+.. code-block:: sh
+
+   python -m pip install "mhensemble==0.1.0"
+   python -c "import mhensemble, mealpy; print(mhensemble.__version__, mealpy.__version__)"
+
+The versions should be 0.1.0 and 3.2.0. Use
+``python -m pip install "mhensemble[all]==0.1.0"`` for the optional
+plotting, machine learning and benchmark packages. The wheel contains
+the library. The source distribution and GitHub repository also contain
+the examples, tests and Sphinx sources.
+
+From a local checkout install the project with example dependencies.
 
 .. code-block:: sh
 
@@ -10,6 +23,12 @@ example dependencies.
    . .venv/bin/activate
    python -m pip install -e '.[all]'
    python examples/01_quickstart.py
+
+On Windows PowerShell activate the virtual environment with
+``.venv\Scripts\Activate.ps1``. In a notebook install into the active
+kernel and restart it before the first import. Use a standalone script
+for multiprocessing examples. See :doc:`curve_fitting` for a complete
+experiment with two optimizers and a held-out test set.
 
 The core declares NumPy and MEALPY. MEALPY itself depends on SciPy,
 Matplotlib, pandas and tqdm. MHEnsemble imports its own plotting, table,

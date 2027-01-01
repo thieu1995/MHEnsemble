@@ -11,6 +11,7 @@ before introducing transfers or online decisions.
    :maxdepth: 2
 
    getting_started
+   curve_fitting
    foundations
    independent
    weighted
