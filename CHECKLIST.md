@@ -76,15 +76,16 @@ and step semantics separate. No publication or remote changes.
 - [x] Add a [held-out selection example](examples/58_compare_selectors.py)
   and an [all-strategy protocol](benchmarks/strategies.json). Validate
   training and deployment separation, costs, predicted decisions and replay.
-
 - [x] Exercise [spawned island workers](examples/59_process_islands.py)
   with independent objective logs, worker loss, callback failures,
   heterogeneous islands, partial initialization and live migration.
-
 - [x] Verify [asynchronous migration](examples/60_async_migration.py)
   in threads and processes. Block one island until three independent
   sends demonstrate continued progress. Check quotas, delivery ordering,
   inbox limits, triggers, interrupted searches and expired packets.
+- [x] Compare [external counters](examples/61_worker_budget_audit.py)
+  with all three execution schedules. Preserve the seed and failed
+  invocation count when a process error disables an optimizer.
 
 ## Local verification for 0.1.0
 
@@ -95,13 +96,14 @@ the numerical dependencies and exact registered optimizer classes.
 
 | Check | Observed outcome |
 |---|---|
-| CPython 3.12.13 with extras | 4,876 passed, 0 failed, 0 skipped |
-| CPython 3.10.20 with runtime dependencies and pytest | 4,865 passed, 0 failed, 11 optional tests skipped |
-| Statement coverage | 2,699 of 2,799 statements, 96.43% overall |
-| Coverage by component | Core 95.68%, ensemble 95.36%, budget 97.33%, adapters 98.69% |
-| Examples | 58 numbered scripts, custom allocation and README quick start succeeded |
+| CPython 3.12.13 with extras | 4,935 passed, 0 failed, 0 skipped |
+| CPython 3.10.20 with runtime dependencies and pytest | 4,924 passed, 0 failed, 11 optional tests skipped |
+| Statement coverage | 3,075 of 3,188 statements, 96.46% overall |
+| Coverage by component | Core 95.91%, ensemble 95.64%, budget 97.33%, adapters 98.69% |
+| Coverage with child processes | Process backend 94.26%, asynchronous scheduler 99.10% |
+| Examples | 61 numbered scripts, custom allocation and README quick start succeeded |
 | Local checks | Ruff lint and format, Sphinx with warnings as errors, wheel, sdist and strict Twine checks passed |
-| Installation | Clean wheel passed pip check, both quick starts and examples 50 through 57. Installing the all extra verified all 60 scripts outside the checkout |
+| Installation | Clean wheel with the all extra passed pip check and ran all 63 scripts outside the checkout |
 
 The full suite recorded 617 warnings and the minimum-dependency run
 recorded 244. MEALPY reports a version change in OriginalSHADE, deprecates
@@ -112,8 +114,8 @@ models, LaMCTS, L2SMEA and surrogate utilities.
 The observed objective values remained finite. The minimum-dependency
 run skipped tests for scikit-learn, OPFUNU and ENOPPY.
 The local builds used preinstalled build dependencies with
-`python -m build --no-isolation`. All 30 package Python files in the
-wheel and 158 package, test, example, documentation and benchmark files
+`python -m build --no-isolation`. All 32 package Python files in the
+wheel and 165 package, test, example, documentation and benchmark files
 in the source archive matched their source bytes.
 
 ### Reproducing the release checks
@@ -129,6 +131,8 @@ ruff check .
 ruff format --check .
 python -m pytest -q --tb=short --cov=mhensemble --cov-report=term-missing --cov-report=json --cov-fail-under=90
 for script in examples/*.py; do python "$script" || exit 1; done
+MHE_BACKEND=process python examples/60_async_migration.py
+MHE_BUDGET=50000 MHE_WORKERS=4 python examples/61_worker_budget_audit.py
 python -m benchmarks.run --config benchmarks/smoke.json
 python -m benchmarks.run --config benchmarks/registry.json
 python -m benchmarks.run --config benchmarks/strategies.json
@@ -150,6 +154,15 @@ environment to check package discovery outside the working tree.
   12,510, GWO 12,500 and WOA 12,480. The reported fitness
   7.253789049314073e-39 matched the best observed value and the returned
   solution. There were 356 accepted transfers in 492 recorded attempts.
+- A separate audit used the same function and seed with a fixed 12,500
+  calls per island. Serial and four-process synchronous solutions and
+  all 492 migration events matched exactly. The best observed score in
+  both runs was 6.655058250689267e-39. The four-process asynchronous
+  run recorded 159 delivered packets and 477 candidate events. The
+  shared external counter and the optimization ledger both measured
+  50,000 evaluations in each schedule. Asynchronous traffic and scores
+  can vary across repetitions. This test establishes accounting and
+  synchronous equivalence for this configuration.
 - The smoke protocol ran 16 methods on Sphere and Ackley in five dimensions
   with seeds 42 and 73. All 64 runs used exactly 240 evaluations each,
   totaling 15,360. Minimum observed fitness across these trials was
@@ -163,8 +176,8 @@ environment to check package discovery outside the working tree.
   `benchmark-results/registry/`. Repeating both protocols on the current
   code reproduced the solutions, fitness, convergence, per-source counts
   and contributions in all 88 runs. The latest local outputs are in
-  `benchmark-results/smoke-strategies/` and
-  `benchmark-results/registry-strategies/`. Two seeds support integration
+  `benchmark-results/smoke-workers/` and
+  `benchmark-results/registry-workers/`. Two seeds support integration
   checks only and do not establish performance advantages.
 - The all-strategy protocol used Sphere and Ackley at dimension 5 with seeds
   42 and 73. All 36 deployments spent 240 calls each, totaling 8,640.
@@ -173,7 +186,7 @@ environment to check package discovery outside the working tree.
   made 28 decisions. Repeating the protocol reproduced all solutions,
   scores, convergence curves, source counts, credits and predictions.
   Local output is in `benchmark-results/strategies/` and
-  `benchmark-results/strategies-strategies/`.
+  `benchmark-results/strategies-workers/`.
 - An additional budget sweep covered 864 runs with PSO and DE across
   all nine strategies, both supported modes, minimization and maximization,
   and 24 caps between 1 and 101. It tested shifted four-dimensional
@@ -198,7 +211,8 @@ Partial epochs preserve measurements and retire the interrupted arm.
 Process workers require picklable problems. Concurrent asynchronous exchange
 can change the outcome when the operating system schedules workers differently.
 Before publication, check the other Python and platform targets.
-Revisit DS_GWO if a published MEALPY release adds a native update. Test more long runs and problem dimensions, especially
+Revisit DS_GWO if a published MEALPY release adds a native update.
+Test more long runs and problem dimensions, especially
 for variable-cost initialization, shrinking populations and binary trees.
 Require fresh equivalence and state-injection tests before relaxing the
 pinned MEALPY dependency.
