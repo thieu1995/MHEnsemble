@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 290 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 321 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 111 classes have no stateful registration. The read-only
+The other 80 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -342,6 +342,30 @@ block's covariance, paths and age. HCC also replaces the upper-level slot.
 IPSO starts with one particle and grows toward capacity. GPSO's initial
 gradient refinement uses additional, data-dependent objective calls.
 The stated population size is only a lower bound for this setup.
+
+Distribution adaptation and single-parent strategies
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``CCMAES2009.OriginalCCMAES2009``, ``CCMAES2016.OriginalCCMAES2016``,
+``CSAES.OriginalCSAES``, ``DDCMA.OriginalDDCMA``, ``DSAES.OriginalDSAES``,
+``ENES.OriginalENES``, ``FCMAES.OriginalFCMAES``, ``FMAES.OriginalFMAES``,
+``LMCMA.OriginalLMCMA``, ``LMCMAES.OriginalLMCMAES``, ``LMMAES.OriginalLMMAES``,
+``MAES.OriginalMAES``, ``MMES.OriginalMMES``, ``ONES.OriginalONES``,
+``OPOA2010.OriginalOPOA2010``, ``OPOA2015.OriginalOPOA2015``,
+``OPOC2006.OriginalOPOC2006``, ``OPOC2009.OriginalOPOC2009``,
+``R1ES.OriginalR1ES``, ``R1NES.OriginalR1NES``, ``RES.OriginalRES``,
+``RMES.OriginalRMES``, ``SAES.OriginalSAES``, ``SAMAES.OriginalSAMAES``,
+``SEPCMAES.OriginalSEPCMAES``, ``SGES.OriginalSGES``, ``SNES.OriginalSNES``,
+``SSAES.OriginalSSAES``, ``VDCMA.OriginalVDCMA``, ``VKDCMA.OriginalVKDCMA``,
+``XNES.OriginalXNES``.
+
+For FloatVar search distributions a strictly improved migrant translates
+the sampling mean to the new record. Step sizes, factors, paths and success
+statistics remain those of the recipient. Other accepted transfers only
+replace the requested slot. Single-parent strategies draw from that slot
+directly. The four OPO variants also clear obsolete parental cost histories.
+These are MHEnsemble migration policies. With no migration the adapters
+execute the native generational updates unchanged.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

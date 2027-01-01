@@ -348,7 +348,42 @@ COEVOLUTION = (
     m.SPSOL.OriginalSPSOL,
 )
 
+DISTRIBUTION_STRATEGIES = (
+    m.CCMAES2009.OriginalCCMAES2009,
+    m.CCMAES2016.OriginalCCMAES2016,
+    m.CSAES.OriginalCSAES,
+    m.DDCMA.OriginalDDCMA,
+    m.DSAES.OriginalDSAES,
+    m.ENES.OriginalENES,
+    m.FCMAES.OriginalFCMAES,
+    m.FMAES.OriginalFMAES,
+    m.LMCMA.OriginalLMCMA,
+    m.LMCMAES.OriginalLMCMAES,
+    m.LMMAES.OriginalLMMAES,
+    m.MAES.OriginalMAES,
+    m.MMES.OriginalMMES,
+    m.ONES.OriginalONES,
+    m.OPOA2010.OriginalOPOA2010,
+    m.OPOA2015.OriginalOPOA2015,
+    m.OPOC2006.OriginalOPOC2006,
+    m.OPOC2009.OriginalOPOC2009,
+    m.R1ES.OriginalR1ES,
+    m.R1NES.OriginalR1NES,
+    m.RES.OriginalRES,
+    m.RMES.OriginalRMES,
+    m.SAES.OriginalSAES,
+    m.SAMAES.OriginalSAMAES,
+    m.SEPCMAES.OriginalSEPCMAES,
+    m.SGES.OriginalSGES,
+    m.SNES.OriginalSNES,
+    m.SSAES.OriginalSSAES,
+    m.VDCMA.OriginalVDCMA,
+    m.VKDCMA.OriginalVKDCMA,
+    m.XNES.OriginalXNES,
+)
+
 STATEFUL_CLASSES = (
+    *DISTRIBUTION_STRATEGIES,
     *COEVOLUTION,
     *STRUCTURED_POPULATIONS,
     *GROUPED_SEARCHES,
@@ -365,7 +400,10 @@ STATEFUL_CLASSES = (
     *WOLF_AND_WHALE_VARIANTS,
 )
 
-DYNAMIC_STATE = (*COEVOLUTION,)
+DYNAMIC_STATE = (
+    *DISTRIBUTION_STRATEGIES,
+    *COEVOLUTION,
+)
 
 # The documented Module.Class names are data, never dynamic imports.
 STATEFUL_BY_NAME = MappingProxyType(

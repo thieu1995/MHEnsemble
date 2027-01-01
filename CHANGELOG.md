@@ -21,3 +21,4 @@
 - Add stateful support for 12 classes in nested groups and secondary populations.
 - Add stateful support for 11 classes in hierarchies, reefs and special initialization.
 - Add stateful support for 9 classes in cooperative subspaces and incremental swarms.
+- Add stateful support for 31 classes in distribution adaptation and single-parent strategies.

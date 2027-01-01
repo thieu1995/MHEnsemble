@@ -33,3 +33,20 @@ def coevolution(opt: m.Optimizer, i: int, agent: Agent) -> None:
                 model.mean = x[section].copy()
             if cls is m.HCC.OriginalHCC:
                 opt.mean = x.copy()
+
+
+def translate_distribution(opt: m.Optimizer, agent: Agent) -> None:
+    """Move the next sampling centre only for a strict new incumbent.
+
+    A (1+1) strategy samples relative to its sole agent. Its ancestry is
+    invalid once this parent is replaced, even for a non-improving transfer.
+    """
+    if type(opt) in (
+        m.OPOA2010.OriginalOPOA2010,
+        m.OPOA2015.OriginalOPOA2015,
+        m.OPOC2006.OriginalOPOC2006,
+        m.OPOC2009.OriginalOPOC2009,
+    ):
+        opt.ancestors.clear()
+    elif type(opt) is not m.RES.OriginalRES and opt._cost(agent) < opt._cost(opt._record):
+        opt.mean = agent.solution.copy()

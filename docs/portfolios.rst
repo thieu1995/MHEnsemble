@@ -120,3 +120,11 @@ Exchange full solutions across differently partitioned search spaces.
 
 .. literalinclude:: ../examples/41_coevolution.py
    :language: python
+
+Distribution adaptation and single-parent strategies
+----------------------------------------------------
+
+Share records between natural, limited-memory and single-parent strategies.
+
+.. literalinclude:: ../examples/42_search_distributions.py
+   :language: python
