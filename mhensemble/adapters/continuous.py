@@ -100,3 +100,26 @@ def update_model(opt: m.Optimizer, agent: Agent) -> None:
     elif cls in (m.DCEM.OriginalDCEM, m.DSCEM.OriginalDSCEM, m.MRAS.OriginalMRAS):
         if opt._cost(agent) < opt._cost(opt._record):
             opt.mean = agent.solution.copy()
+
+
+def move_local_search(opt: m.Optimizer, agent: Agent) -> None:
+    """Move the chain while keeping time, temperature and scale schedules."""
+    cls = type(opt)
+    if cls is m.Adam.OriginalAdam:
+        opt.m.fill(0)
+        opt.v.fill(0)
+    elif cls is m.RMSProp.OriginalRMSProp:
+        opt.v.fill(0)
+    elif cls is m.FRCG.OriginalFRCG:
+        opt.previous_squared = 0.0
+        opt.previous_direction = np.zeros(opt.problem.n_dims)
+    elif cls is m.BFGS.OriginalBFGS:
+        opt.previous_x = None
+        opt.previous_gradient = None
+        opt.hessian = np.eye(opt.problem.n_dims)
+    elif cls is m.SQP.OriginalSQP:
+        opt.hessian = np.eye(opt.problem.n_dims)
+    elif cls is m.SRS.OriginalSRS:
+        opt.center = agent.solution.copy()
+    elif cls is m.ESA.OriginalESA:
+        opt.low = min(opt.low, opt._cost(agent))

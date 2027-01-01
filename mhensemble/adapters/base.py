@@ -8,6 +8,7 @@ from typing import Any
 
 import mealpy
 import numpy as np
+from mealpy.utils.constraints import FeasibilityMixin
 
 from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, integer
@@ -122,6 +123,13 @@ class MealpyAdapter(OptimizerAdapter):
 
     def configure_size(self, problem: mealpy.Problem) -> None:
         """Resolve the native design size on a disposable instance without evaluations."""
+        if isinstance(self.prototype, FeasibilityMixin) and any(
+            getattr(problem, key, None) is not None
+            for key in ("constraints", "equality_constraints")
+        ):
+            raise ValueError(
+                "The ensemble ranks scalar fitness only. Encode constraints using repair or an objective penalty."
+            )
         if type(self.prototype) is mealpy.NelderMead.OriginalNelderMead:
             self.pop_size = problem.n_dims + 1
         elif (

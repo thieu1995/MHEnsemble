@@ -437,7 +437,29 @@ MODEL_SEARCHES = (
     m.UMDA.OriginalUMDA,
 )
 
+LOCAL_TRAJECTORIES = (
+    m.ARHC.OriginalARHC,
+    m.Adam.OriginalAdam,
+    m.BFGS.OriginalBFGS,
+    m.BernoulliSmoothing.OriginalBernoulliSmoothing,
+    m.CoordinateSearch.OriginalCoordinateSearch,
+    m.CoranaSA.OriginalCoranaSA,
+    m.ESA.OriginalESA,
+    m.FRCG.OriginalFRCG,
+    m.GaussianSmoothing.OriginalGaussianSmoothing,
+    m.GeneralizedPS.OriginalGeneralizedPS,
+    m.HookeJeeves.OriginalHookeJeeves,
+    m.NSA.OriginalNSA,
+    m.Powell.OriginalPowell,
+    m.RHC.OriginalRHC,
+    m.RMSProp.OriginalRMSProp,
+    m.SD.OriginalSD,
+    m.SQP.OriginalSQP,
+    m.SRS.OriginalSRS,
+)
+
 STATEFUL_CLASSES = (
+    *LOCAL_TRAJECTORIES,
     *MODEL_SEARCHES,
     *SOCIAL_SEARCHES,
     *DESIGN_SEARCHES,
@@ -459,6 +481,7 @@ STATEFUL_CLASSES = (
 )
 
 DYNAMIC_STATE = (
+    *LOCAL_TRAJECTORIES,
     *MODEL_SEARCHES,
     *SOCIAL_SEARCHES,
     *DESIGN_SEARCHES,

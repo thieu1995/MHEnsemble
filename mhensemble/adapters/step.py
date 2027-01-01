@@ -7,6 +7,7 @@ from time import perf_counter
 
 import mealpy as m
 import numpy as np
+from mealpy.utils.constraints import FeasibilityMixin
 from mealpy.utils.continuous import ContinuousSearch
 
 from ..core.archive import Candidate
@@ -339,7 +340,7 @@ class MealpyStepAdapter:
             self._next_origin += 1
             agent.update(mhensemble_origin=self._next_origin)
             self._origin[self._next_origin] = replace(p, provenance=p.provenance + (self.name,))
-            if isinstance(opt, ContinuousSearch):
+            if isinstance(opt, (ContinuousSearch, FeasibilityMixin)):
                 # Native intermediate probes compete with the population in _record.
                 opt._finalize_agent(agent)
             installed += 1

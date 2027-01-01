@@ -25,3 +25,4 @@
 - Add stateful support for 7 classes in dimension-dependent designs and surrogate populations.
 - Add stateful support for 22 classes in elections, heaps, local memories and indexed swarms.
 - Add stateful support for 17 classes in population models, active subspaces and genetic records.
+- Add stateful support for 18 classes in single-point search, annealing and local derivatives.

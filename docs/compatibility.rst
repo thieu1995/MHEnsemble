@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 367 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 385 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 34 classes have no stateful registration. The read-only
+The other 16 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -423,6 +423,29 @@ MRAS translate the mean on a record improvement. Other models fit from
 the population on their next native step. GL25, GENITOR and LEP initialize
 recipient-specific fields. PRS records imported incumbents but continues
 to draw independent uniform batches. MRAS can increase its batch size.
+
+Single-point search, annealing and local derivatives
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``ARHC.OriginalARHC``, ``Adam.OriginalAdam``, ``BFGS.OriginalBFGS``,
+``BernoulliSmoothing.OriginalBernoulliSmoothing``,
+``CoordinateSearch.OriginalCoordinateSearch``, ``CoranaSA.OriginalCoranaSA``,
+``ESA.OriginalESA``, ``FRCG.OriginalFRCG``,
+``GaussianSmoothing.OriginalGaussianSmoothing``,
+``GeneralizedPS.OriginalGeneralizedPS``, ``HookeJeeves.OriginalHookeJeeves``,
+``NSA.OriginalNSA``, ``Powell.OriginalPowell``, ``RHC.OriginalRHC``,
+``RMSProp.OriginalRMSProp``, ``SD.OriginalSD``, ``SQP.OriginalSQP``,
+``SRS.OriginalSRS``.
+
+Each chain has a single active position. Accepted moves reset point-specific
+gradient memories, secant pairs and Hessian approximations. Epoch counters,
+temperatures, step schedules and adapted search directions continue. Adam
+uses the native epoch for bias correction. Numerical gradient probes and
+line-search candidates count as objective evaluations. A user-supplied
+analytical gradient must not call the objective outside the wrapper.
+Use scalar box problems. SQP rejects separate constraint callbacks because
+the shared archive ranks scalar fitness only. Encode feasibility through a
+repair function or an objective penalty.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

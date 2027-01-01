@@ -6,13 +6,20 @@ from mealpy.utils.agent import Agent
 from mealpy.utils.target import Target
 
 from ..core.archive import Candidate
-from .continuous import add_measurement, coevolution, translate_distribution, update_model
+from .continuous import (
+    add_measurement,
+    coevolution,
+    move_local_search,
+    translate_distribution,
+    update_model,
+)
 from .groups import refresh_population, replace_group_member
 from .registry import (
     COEVOLUTION,
     DESIGN_SEARCHES,
     DISTRIBUTION_STRATEGIES,
     GROUPED_SEARCHES,
+    LOCAL_TRAJECTORIES,
     MODEL_SEARCHES,
     PARTICLE_SWARMS,
     SOCIAL_SEARCHES,
@@ -101,6 +108,8 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     if type(opt) is m.ABC.OriginalABC:
         opt.trials[i] = 0
     _swarm_memory(opt, i, agent)
+    if type(opt) in LOCAL_TRAJECTORIES:
+        move_local_search(opt, agent)
     if type(opt) in MODEL_SEARCHES:
         update_model(opt, agent)
     if type(opt) in DESIGN_SEARCHES:

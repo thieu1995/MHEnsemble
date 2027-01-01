@@ -152,3 +152,11 @@ Run four different fitted search models on a maximization objective.
 
 .. literalinclude:: ../examples/45_model_search.py
    :language: python
+
+Single-point search, annealing and local derivatives
+----------------------------------------------------
+
+Compare actual call counts for single-point arms with different per-step costs.
+
+.. literalinclude:: ../examples/46_local_search.py
+   :language: python
