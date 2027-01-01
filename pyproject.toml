@@ -16,6 +16,11 @@ classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering :: Mathematics",
 ]
 
@@ -29,8 +34,9 @@ dev = ["mhensemble[all,docs]", "pytest>=7", "pytest-cov>=5", "ruff>=0.9", "build
 
 [project.urls]
 Repository = "https://github.com/thieu1995/MHEnsemble"
-Documentation = "https://github.com/thieu1995/MHEnsemble/releases/download/v0.1.0/mhensemble-0.1.0-docs.zip"
-Examples = "https://github.com/thieu1995/MHEnsemble/tree/v0.1.0/examples"
+Documentation = "https://mhensemble.readthedocs.io/en/latest/"
+"API Reference" = "https://mhensemble.readthedocs.io/en/latest/api.html"
+Examples = "https://mhensemble.readthedocs.io/en/latest/examples.html"
 Issues = "https://github.com/thieu1995/MHEnsemble/issues"
 Changelog = "https://github.com/thieu1995/MHEnsemble/blob/main/CHANGELOG.md"
 

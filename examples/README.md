@@ -1,21 +1,19 @@
 # MHEnsemble examples
 
-These are standalone scripts for MHEnsemble 0.1.0 and MEALPY 3.2.0.
-Run them from the repository root with Python 3.10 or later. To work
-from a wheel, download the matching source archive from the
-[release page](https://github.com/thieu1995/MHEnsemble/releases/tag/v0.1.0)
-and run its examples using the interpreter that has the wheel installed.
+[📖 Browse all examples in the guide](https://mhensemble.readthedocs.io/en/latest/examples.html) · [📦 PyPI](https://pypi.org/project/mhensemble/) · [🔎 API reference](https://mhensemble.readthedocs.io/en/latest/api.html)
+
+Each entry in the online guide opens the full Python source in its chapter.
+Use its `.py` link to save a single script. Install MHEnsemble with Python
+3.10 or newer, then run the saved script from its directory.
 
 ```sh
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -e '.[all]'
-python examples/01_quickstart.py
-python examples/68_curve_fitting.py
+python -m pip install "mhensemble[all]"
+python 01_quickstart.py
 ```
 
-On Windows PowerShell, activate with ``.venv\Scripts\Activate.ps1``.
-The core installation covers most scripts. Use the `ml` extra for 12
+If you already have the repository, run the scripts from the project root
+with commands such as `python examples/68_curve_fitting.py`. The examples
+use MEALPY 3.2.0. The core installation covers most scripts. Use the `ml` extra for 12
 and 58, `visualization` for 18, and `benchmark` for 19 and 20.
 The `all` extra includes all three. For headless figures set
 `MPLBACKEND=Agg` before starting Python.
@@ -24,7 +22,7 @@ The `all` extra includes all three. For headless figures set
 
 - **First experiment**. Run 01, 02 and 16. Compare `nfe` with the sum of
   `optimizer_evaluations`. A partial generation still contributes observations.
-  Then follow the [curve-fitting tutorial](../docs/curve_fitting.rst) in 68.
+  Then follow the [curve-fitting tutorial](https://mhensemble.readthedocs.io/en/latest/curve_fitting.html) in 68.
 - **Choosing a strategy**. Start from the independent baseline in 02. Use
   03 for one evaluated mixture, 04 for ordered stages or 05–07 to optimize
   the combined result. Compare on a common objective-call axis with 24–25.
@@ -39,7 +37,7 @@ The `all` extra includes all three. For headless figures set
   after the checkpoint.
 - **Extending the library**. Examples 13–15 and custom allocation below
   show how to implement a policy or adapter. Check the
-  [extension guide](../docs/extensions.rst) before adding another backend.
+  [extension guide](https://mhensemble.readthedocs.io/en/latest/extensions.html) before adding another backend.
 
 ## Runtime controls
 

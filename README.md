@@ -1,10 +1,20 @@
 # MHEnsemble
 
+[![GitHub release](https://img.shields.io/github/v/release/thieu1995/MHEnsemble.svg?logo=github&color=yellow)](https://github.com/thieu1995/MHEnsemble/releases)
+[![PyPI version](https://img.shields.io/pypi/v/mhensemble.svg?logo=pypi&logoColor=white)](https://pypi.org/project/mhensemble/)
+[![Python 3.10 and later](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://mhensemble.readthedocs.io/en/latest/getting_started.html)
+[![Documentation status](https://readthedocs.org/projects/mhensemble/badge/?version=latest)](https://mhensemble.readthedocs.io/en/latest/)
+[![Tests and documentation](https://github.com/thieu1995/MHEnsemble/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thieu1995/MHEnsemble/actions/workflows/ci.yml)
+[![Build and release](https://github.com/thieu1995/MHEnsemble/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/thieu1995/MHEnsemble/actions/workflows/release.yml)
+[![Release date](https://img.shields.io/github/release-date/thieu1995/MHEnsemble.svg)](https://github.com/thieu1995/MHEnsemble/releases/latest)
+[![Contributors](https://img.shields.io/github/contributors/thieu1995/MHEnsemble.svg)](https://github.com/thieu1995/MHEnsemble/graphs/contributors)
+[![MIT license](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/thieu1995/MHEnsemble/blob/main/LICENSE)
+
+[📖 Documentation](https://mhensemble.readthedocs.io/en/latest/) · [🚀 Quick start](#quick-start) · [🧭 Choose a strategy](#choose-a-strategy) · [🧪 Examples](https://mhensemble.readthedocs.io/en/latest/examples.html) · [🔎 API reference](https://mhensemble.readthedocs.io/en/latest/api.html) · [📝 Changelog](https://github.com/thieu1995/MHEnsemble/blob/main/CHANGELOG.md)
+
 **A Unified Python Framework for Ensemble, Cooperative, and Hybrid Metaheuristic Optimization**
 
 Combine [MEALPY](https://pypi.org/project/mealpy/3.2.0/) optimizers to minimize or maximize a single objective. Give them a shared evaluation budget and choose how they work together. Every ensemble returns the best solution it actually evaluated, along with its fitness and the cost of finding it.
-
-[Quick start](#quick-start) · [Choose a strategy](#choose-a-strategy) · [Examples by task](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/README.md) · [Download the HTML guide](https://github.com/thieu1995/MHEnsemble/releases/download/v0.1.0/mhensemble-0.1.0-docs.zip)
 
 ## Install
 
@@ -80,17 +90,17 @@ For maximization, set `"minmax": "max"` and return the score you want to maximiz
 
 ## Choose a strategy
 
-| What do you want to do? | Class |
-|---|---|
-| Run several searches and keep the best answer | [IndependentEnsemble](#independent-searches) |
-| Combine several good solutions into a new candidate | [WeightedEnsemble](#weighted-combination) |
-| Pass promising solutions to the next optimizer | [SequentialEnsemble](#sequential-search) |
-| Give a final optimizer a pool of strong starting points | [StackingEnsemble](#stacking-and-refinement) |
-| Share promising candidates while optimizers run | [CooperativeEnsemble](#quick-start) |
-| Control which populations can exchange candidates | [IslandEnsemble](#islands-and-migration) |
-| Give more calls to optimizers making progress | [AdaptiveEnsemble](#adaptive-allocation) |
-| Choose one optimizer for the next search interval | [BanditEnsemble](#bandit-selection) |
-| Predict which optimizer to run using earlier experiments | [LearnedEnsemble](#learned-selection) |
+| What do you want to do? | Class and example | User guide |
+|---|---|---|
+| Run several searches and keep the best answer | [IndependentEnsemble](#independent-searches) | [Independent searches](https://mhensemble.readthedocs.io/en/latest/independent.html) |
+| Combine several good solutions into a new candidate | [WeightedEnsemble](#weighted-combination) | [Combining candidates](https://mhensemble.readthedocs.io/en/latest/weighted.html) |
+| Pass promising solutions to the next optimizer | [SequentialEnsemble](#sequential-search) | [Stage transfers](https://mhensemble.readthedocs.io/en/latest/sequential.html) |
+| Give a final optimizer a pool of strong starting points | [StackingEnsemble](#stacking-and-refinement) | [Stacking modes](https://mhensemble.readthedocs.io/en/latest/stacking.html) |
+| Share promising candidates while optimizers run | [CooperativeEnsemble](#quick-start) | [Sharing solutions](https://mhensemble.readthedocs.io/en/latest/cooperative.html) |
+| Control which populations can exchange candidates | [IslandEnsemble](#islands-and-migration) | [Topologies and migration](https://mhensemble.readthedocs.io/en/latest/island.html) |
+| Give more calls to optimizers making progress | [AdaptiveEnsemble](#adaptive-allocation) | [Budget allocation](https://mhensemble.readthedocs.io/en/latest/adaptive.html) |
+| Choose one optimizer for the next search interval | [BanditEnsemble](#bandit-selection) | [Policies and rewards](https://mhensemble.readthedocs.io/en/latest/bandit.html) |
+| Predict which optimizer to run using earlier experiments | [LearnedEnsemble](#learned-selection) | [Training and prediction](https://mhensemble.readthedocs.io/en/latest/learned.html) |
 
 The examples below reuse `problem`, `optimizers`, and `np` from the quick start. Run any one after the quick start. Each `solve()` starts a fresh search, so you can reuse the optimizer configurations safely.
 
@@ -169,7 +179,7 @@ stacked = stack.solve(problem)
 print(stacked.fitness, stacked.optimizer_evaluations)
 ```
 
-You can also [optimize the mixture weights](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/06_stacking_weights.py) or [combine blocks of variables](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/07_stacking_blocks.py).
+You can also [optimize the mixture weights](https://mhensemble.readthedocs.io/en/latest/stacking.html#example-06-stacking-weights) or [combine blocks of variables](https://mhensemble.readthedocs.io/en/latest/stacking.html#example-07-stacking-blocks).
 
 ### Islands and migration
 
@@ -195,7 +205,7 @@ accepted = sum(event["accepted"] for event in distributed.migration_history)
 print("Accepted migrants", accepted)
 ```
 
-Threads are the default. For CPU-intensive Python objectives, see the [multiprocessing example](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/59_process_islands.py). For experiments driven by worker completion times, [record and replay a schedule](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/65_replay_async.py).
+Threads are the default. For CPU-intensive Python objectives, see the [multiprocessing example](https://mhensemble.readthedocs.io/en/latest/island.html#example-59-process-islands). For experiments driven by worker completion times, [record and replay a schedule](https://mhensemble.readthedocs.io/en/latest/island.html#example-65-replay-async).
 
 ### Adaptive allocation
 
@@ -270,7 +280,7 @@ print("Deployment calls", prediction_run.nfe)
 print("Best fitness", prediction_run.fitness)
 ```
 
-Keep the training cost separate when comparing this strategy with methods that learn during a single run. See the [full comparison](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/58_compare_selectors.py) for an experiment with multiple benchmark families.
+Keep the training cost separate when comparing this strategy with methods that learn during a single run. See the [full comparison](https://mhensemble.readthedocs.io/en/latest/benchmarking.html#example-58-compare-selectors) for an experiment with multiple benchmark families.
 
 ## Choose how the optimizers run
 
@@ -283,13 +293,13 @@ Keep the training cost separate when comparing this strategy with methods that l
 
 In black-box mode, each search uses MEALPY's `solve()`. Stateful mode advances an optimizer one epoch at a time and retains its internal memory. Restart mode starts a fresh search from transferred positions. For example, a restarted PSO swarm starts with new velocities.
 
-The [compatibility guide](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/compatibility.rst) lists 398 MEALPY classes and variants available in stateful mode. Check the encoding requirements before combining discrete or mixed variables. Arithmetic means and mixture weights assume continuous parameters.
+The [compatibility guide](https://mhensemble.readthedocs.io/en/latest/compatibility.html) lists 398 MEALPY classes and variants available in stateful mode. Check the encoding requirements before combining discrete or mixed variables. Arithmetic means and mixture weights assume continuous parameters.
 
 The evaluation budget is a ceiling. A search can finish sooner if it reaches its epoch limit. Initialization, new aggregate candidates, refinement and any migrant re-evaluations all count toward `max_evaluations`. Use `result.nfe` to compare what different strategies actually spent.
 
 ## Read and save your results
 
-Every strategy returns an `EnsembleResult`. Use `result` from the quick start or substitute the result of any example above.
+Every strategy returns an [`EnsembleResult`](https://mhensemble.readthedocs.io/en/latest/api.html#mhensemble.EnsembleResult). Use `result` from the quick start or substitute the result of any example above.
 
 | Field | How to use it |
 |---|---|
@@ -306,7 +316,7 @@ result.save("optimizers.csv")
 figure, axes = result.plot_convergence(path="convergence.svg")
 ```
 
-The JSON file contains the full run record. The CSV contains one row per evaluation source. For additional figures, see [visualizing a run](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/18_visualization.py).
+The JSON file contains the full run record. The CSV contains one row per evaluation source. For additional figures, see [visualizing a run](https://mhensemble.readthedocs.io/en/latest/visualization.html#example-18-visualization).
 
 ## Pause and resume an expensive run
 
@@ -323,15 +333,17 @@ resumed = model.resume(problem, "search.json", objective_id="four-parameter-fit-
 print(resumed.metadata["checkpoint"])
 ```
 
-`resumed.nfe` includes the earlier measurements. The objective is called only for new measurements. For a new Python session, recreate the same problem and model before calling `resume`. See the [checkpoint guide](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/checkpoints.rst) for periodic recovery, parallel execution and reproducibility requirements.
+`resumed.nfe` includes the earlier measurements. The objective is called only for new measurements. For a new Python session, recreate the same problem and model before calling `resume`. See the [checkpoint guide](https://mhensemble.readthedocs.io/en/latest/checkpoints.html) for periodic recovery, parallel execution and reproducibility requirements.
 
 ## More examples
 
-- [Fit a decay curve](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/68_curve_fitting.py) with different bounds per parameter and evaluate on held-out observations.
-- [Optimize a gear ratio](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/20_engineering_optimization.py) with integer decoding and ENOPPY.
-- [Maximize a shifted objective](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/23_maximization.py) or work with [permutations and binary strings](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/48_discrete_islands.py).
-- [Compare optimizer portfolios](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/24_optimizer_comparison.py) using the same objective and budget.
+[Browse all 69 examples by task](https://mhensemble.readthedocs.io/en/latest/examples.html) to read each script alongside its explanation.
+
+- [Fit a decay curve](https://mhensemble.readthedocs.io/en/latest/curve_fitting.html) with different bounds per parameter and evaluate on held-out observations.
+- [Optimize a gear ratio](https://mhensemble.readthedocs.io/en/latest/benchmarking.html#example-20-engineering-optimization) with integer decoding and ENOPPY.
+- [Maximize a shifted objective](https://mhensemble.readthedocs.io/en/latest/getting_started.html#example-23-maximization) or work with [permutations and binary strings](https://mhensemble.readthedocs.io/en/latest/portfolios.html#example-48-discrete-islands).
+- [Compare optimizer portfolios](https://mhensemble.readthedocs.io/en/latest/benchmarking.html#example-24-optimizer-comparison) using the same objective and budget.
 
 ## Citation and license
 
-For research, cite the version you used with [CITATION.cff](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/CITATION.cff) and credit the underlying optimizers and benchmark suites. MHEnsemble is available under the [MIT license](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/LICENSE).
+For research, cite the version you used with [CITATION.cff](https://github.com/thieu1995/MHEnsemble/blob/main/CITATION.cff) and credit the underlying optimizers and benchmark suites. MHEnsemble is available under the [MIT license](https://github.com/thieu1995/MHEnsemble/blob/main/LICENSE).
