@@ -85,3 +85,18 @@ def add_measurement(opt: m.Optimizer, i: int, agent: Agent) -> None:
             opt.delta[j] = 0
             if value < opt.social_best[1]:
                 opt.social_best = x.copy(), value
+
+
+def update_model(opt: m.Optimizer, agent: Agent) -> None:
+    """Attach the observation to the data used to generate the next batch."""
+    cls = type(opt)
+    if cls is m.ASGA.OriginalASGA:
+        opt.archive.append(agent)
+    elif cls is m.LaMCTS.OriginalLaMCTS:
+        opt.archive = np.vstack([opt.archive, agent.solution])
+        opt.costs = np.append(opt.costs, opt._cost(agent))
+    elif cls is m.LEP.OriginalLEP:
+        agent.scale = np.full(opt.dim, opt.sigma)
+    elif cls in (m.DCEM.OriginalDCEM, m.DSCEM.OriginalDSCEM, m.MRAS.OriginalMRAS):
+        if opt._cost(agent) < opt._cost(opt._record):
+            opt.mean = agent.solution.copy()

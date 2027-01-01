@@ -144,3 +144,11 @@ Use different native population sizes for elections, clusters, heaps and swarms.
 
 .. literalinclude:: ../examples/44_social_islands.py
    :language: python
+
+Population models, active subspaces and genetic records
+-------------------------------------------------------
+
+Run four different fitted search models on a maximization objective.
+
+.. literalinclude:: ../examples/45_model_search.py
+   :language: python

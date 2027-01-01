@@ -6,13 +6,14 @@ from mealpy.utils.agent import Agent
 from mealpy.utils.target import Target
 
 from ..core.archive import Candidate
-from .continuous import add_measurement, coevolution, translate_distribution
+from .continuous import add_measurement, coevolution, translate_distribution, update_model
 from .groups import refresh_population, replace_group_member
 from .registry import (
     COEVOLUTION,
     DESIGN_SEARCHES,
     DISTRIBUTION_STRATEGIES,
     GROUPED_SEARCHES,
+    MODEL_SEARCHES,
     PARTICLE_SWARMS,
     SOCIAL_SEARCHES,
     STRUCTURED_POPULATIONS,
@@ -30,6 +31,11 @@ def sort_recipients(opt: m.Optimizer, ordered: list[Agent] | None = None) -> Non
             counts = np.concatenate((opt.dyn_USN, np.zeros(opt.pop_size)))
             opt.dyn_USN = counts[indices[: opt.pop_size]]
     opt.pop = ordered
+    if type(opt) is m.AEMNA.OriginalAEMNA:
+        # Native streaming updates assume exact moments of the ranked elite.
+        elite = opt._positions(opt.pop[: opt.count])
+        opt.mean = elite.mean(axis=0)
+        opt.cov = np.atleast_2d(np.cov(elite.T))
 
 
 def _swarm_memory(opt: m.Optimizer, i: int, agent: Agent) -> None:
@@ -95,6 +101,8 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     if type(opt) is m.ABC.OriginalABC:
         opt.trials[i] = 0
     _swarm_memory(opt, i, agent)
+    if type(opt) in MODEL_SEARCHES:
+        update_model(opt, agent)
     if type(opt) in DESIGN_SEARCHES:
         add_measurement(opt, i, agent)
     if type(opt) in DISTRIBUTION_STRATEGIES:

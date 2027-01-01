@@ -417,7 +417,28 @@ SOCIAL_SEARCHES = (
     m.TS.OriginalTS,
 )
 
+MODEL_SEARCHES = (
+    m.AEMNA.OriginalAEMNA,
+    m.ASGA.OriginalASGA,
+    m.CoDE.OriginalCoDE,
+    m.DCEM.OriginalDCEM,
+    m.DSCEM.OriginalDSCEM,
+    m.EMNA.OriginalEMNA,
+    m.G3PCX.OriginalG3PCX,
+    m.GENITOR.OriginalGENITOR,
+    m.GL25.OriginalGL25,
+    m.LEP.OriginalLEP,
+    m.LaMCTS.OriginalLaMCTS,
+    m.MRAS.OriginalMRAS,
+    m.PRS.OriginalPRS,
+    m.REMNA.OriginalREMNA,
+    m.RPEDA.OriginalRPEDA,
+    m.TDE.OriginalTDE,
+    m.UMDA.OriginalUMDA,
+)
+
 STATEFUL_CLASSES = (
+    *MODEL_SEARCHES,
     *SOCIAL_SEARCHES,
     *DESIGN_SEARCHES,
     *DISTRIBUTION_STRATEGIES,
@@ -438,6 +459,7 @@ STATEFUL_CLASSES = (
 )
 
 DYNAMIC_STATE = (
+    *MODEL_SEARCHES,
     *SOCIAL_SEARCHES,
     *DESIGN_SEARCHES,
     *DISTRIBUTION_STRATEGIES,

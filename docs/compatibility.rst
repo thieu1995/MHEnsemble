@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 350 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 367 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 51 classes have no stateful registration. The read-only
+The other 34 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -405,6 +405,24 @@ empty, especially in small populations. Use sufficiently large populations
 or DevCHIO. TS keeps its limited tabu window, FFA appends historical guides
 and PSS always generates its own grid. PSS rejects explicit starting rows
 and restart transfer, while allowing migration after initialization.
+
+Population models, active subspaces and genetic records
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``AEMNA.OriginalAEMNA``, ``ASGA.OriginalASGA``, ``CoDE.OriginalCoDE``,
+``DCEM.OriginalDCEM``, ``DSCEM.OriginalDSCEM``, ``EMNA.OriginalEMNA``,
+``G3PCX.OriginalG3PCX``, ``GENITOR.OriginalGENITOR``, ``GL25.OriginalGL25``,
+``LEP.OriginalLEP``, ``LaMCTS.OriginalLaMCTS``, ``MRAS.OriginalMRAS``,
+``PRS.OriginalPRS``, ``REMNA.OriginalREMNA``, ``RPEDA.OriginalRPEDA``,
+``TDE.OriginalTDE``, ``UMDA.OriginalUMDA``.
+
+Use FloatVar bounds. After simultaneous transfers AEMNA ranks all recipients
+once and recomputes elite moments before the next incremental update. ASGA
+and LaMCTS add measured records to their training sets. DCEM, DSCEM and
+MRAS translate the mean on a record improvement. Other models fit from
+the population on their next native step. GL25, GENITOR and LEP initialize
+recipient-specific fields. PRS records imported incumbents but continues
+to draw independent uniform batches. MRAS can increase its batch size.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

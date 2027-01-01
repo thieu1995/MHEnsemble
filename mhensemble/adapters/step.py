@@ -341,12 +341,12 @@ class MealpyStepAdapter:
             self._origin[self._next_origin] = replace(p, provenance=p.provenance + (self.name,))
             if isinstance(opt, ContinuousSearch):
                 # Native intermediate probes compete with the population in _record.
-                ContinuousSearch._finalize_agent(opt, agent)
+                opt._finalize_agent(agent)
             installed += 1
         if installed:
             ordered, opt.g_best = opt.update_global_best_agent(opt.pop, save=False)
             opt.g_worst = opt.history.list_global_worst[-1].copy()
-            if opt.sort_flag:
+            if opt.sort_flag or type(opt) is m.AEMNA.OriginalAEMNA:
                 if self._defer_sort:
                     self._sort_pending = True
                 else:
