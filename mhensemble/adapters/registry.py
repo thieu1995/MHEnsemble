@@ -382,7 +382,18 @@ DISTRIBUTION_STRATEGIES = (
     m.XNES.OriginalXNES,
 )
 
+DESIGN_SEARCHES = (
+    m.EfficientGO.OriginalEfficientGO,
+    m.L2SMEA.OriginalL2SMEA,
+    m.NelderMead.OriginalNelderMead,
+    m.SACCEAMII.OriginalSACCEAMII,
+    m.SACOSO.OriginalSACOSO,
+    m.SADESammon.OriginalSADESammon,
+    m.SAMSO.OriginalSAMSO,
+)
+
 STATEFUL_CLASSES = (
+    *DESIGN_SEARCHES,
     *DISTRIBUTION_STRATEGIES,
     *COEVOLUTION,
     *STRUCTURED_POPULATIONS,
@@ -401,6 +412,7 @@ STATEFUL_CLASSES = (
 )
 
 DYNAMIC_STATE = (
+    *DESIGN_SEARCHES,
     *DISTRIBUTION_STRATEGIES,
     *COEVOLUTION,
 )

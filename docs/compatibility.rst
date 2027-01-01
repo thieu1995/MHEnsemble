@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 321 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 328 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 80 classes have no stateful registration. The read-only
+The other 73 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -366,6 +366,24 @@ replace the requested slot. Single-parent strategies draw from that slot
 directly. The four OPO variants also clear obsolete parental cost histories.
 These are MHEnsemble migration policies. With no migration the adapters
 execute the native generational updates unchanged.
+
+Dimension-dependent designs and surrogate populations
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``EfficientGO.OriginalEfficientGO``, ``L2SMEA.OriginalL2SMEA``,
+``NelderMead.OriginalNelderMead``, ``SACCEAMII.OriginalSACCEAMII``,
+``SACOSO.OriginalSACOSO``, ``SADESammon.OriginalSADESammon``,
+``SAMSO.OriginalSAMSO``.
+
+Call ``step.initialization_cost_for(problem)`` to resolve a native design
+before scheduling. Nelder-Mead uses a sorted simplex of dimension plus one.
+The six surrogate optimizers fit their models to actual observations. Imported
+measurements join the native archive and SACCEAMII group databases. SACOSO
+separates its two normalized swarms by slot and SAMSO updates a live particle.
+Predictions never become measured fitness. SACCEAMII spends extra calls to
+discover interacting variables and seed group models. Its design size is a
+lower bound. Checkpoints include these growing archives and can be expensive.
+Use small inner search budgets for quick experiments.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

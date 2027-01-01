@@ -50,3 +50,38 @@ def translate_distribution(opt: m.Optimizer, agent: Agent) -> None:
         opt.ancestors.clear()
     elif type(opt) is not m.RES.OriginalRES and opt._cost(agent) < opt._cost(opt._record):
         opt.mean = agent.solution.copy()
+
+
+def add_measurement(opt: m.Optimizer, i: int, agent: Agent) -> None:
+    """Import a real observation without charging for a surrogate prediction."""
+    cls = type(opt)
+    if cls is m.NelderMead.OriginalNelderMead:
+        return  # The sorted public population is the entire simplex.
+    opt.archive.append(agent)
+    if cls is m.SACCEAMII.OriginalSACCEAMII:
+        # Native group models use projections of measured full-vector samples.
+        for database in opt.databases:
+            database.append(agent)
+    elif cls is m.SAMSO.OriginalSAMSO:
+        # Archive rank need not identify a live particle after the first refresh.
+        slot = (
+            i if i < opt.swarm_size else opt.get_worst_agent(opt.particles, opt.problem.minmax)[1]
+        )
+        opt.particles[slot] = agent
+        opt.velocity[slot] = 0
+    elif cls is m.SACOSO.OriginalSACOSO:
+        x = opt._encode(agent.solution)
+        value = opt.sign * agent.target.fitness
+        if i < opt.n_fes:
+            opt.fes[i] = opt.personal[i] = opt.previous[i] = x
+            opt.values[i] = opt.personal_values[i] = opt.previous_values[i] = value
+            opt.velocity[i] = 0
+            if value < opt.fes_best[1]:
+                opt.fes_best = x.copy(), value
+        else:
+            j = i - opt.n_fes
+            opt.social[j] = x
+            opt.social_values[j] = value
+            opt.delta[j] = 0
+            if value < opt.social_best[1]:
+                opt.social_best = x.copy(), value

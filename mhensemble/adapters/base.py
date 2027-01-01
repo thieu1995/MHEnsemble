@@ -14,6 +14,7 @@ from ..core.budget import BudgetExhausted, integer
 from ..core.evaluator import ObjectiveEvaluator
 from ..core.problem import normalize, repair
 from .registry import (
+    DESIGN_SEARCHES,
     IN_PLACE_TRIALS,
     NATIVE_STARTS_ONLY,
     PARTICLE_SWARMS,
@@ -88,7 +89,16 @@ class MealpyAdapter(OptimizerAdapter):
     def __init__(self, optimizer: mealpy.Optimizer):
         if not isinstance(optimizer, mealpy.Optimizer):
             raise TypeError("Expected a MEALPY optimizer")
-        super().__init__(optimizer.pop_size)
+        size = optimizer.pop_size
+        if type(optimizer) in DESIGN_SEARCHES:
+            # A previously solved instance can still hold the last design size.
+            size = optimizer.get_parameters().get("pop_size")
+        if size is None and type(optimizer) in DESIGN_SEARCHES:
+            self.pop_size = None
+            self.population = []
+            self.history = None
+        else:
+            super().__init__(size)
         if type(optimizer) is mealpy.SHADE.DevSHADE and optimizer.pop_size < 10:
             raise ValueError("DevSHADE samples p from [2 / pop_size, 0.2] and needs pop_size >= 10")
         if (
@@ -109,6 +119,18 @@ class MealpyAdapter(OptimizerAdapter):
         self.model = None
         self.best = None
         self.population_source = "native"
+
+    def configure_size(self, problem: mealpy.Problem) -> None:
+        """Resolve the native design size on a disposable instance without evaluations."""
+        if type(self.prototype) is mealpy.NelderMead.OriginalNelderMead:
+            self.pop_size = problem.n_dims + 1
+        elif (
+            type(self.prototype) in DESIGN_SEARCHES
+            and self.prototype.get_parameters()["pop_size"] is None
+        ):
+            model = self.fresh()
+            model.problem = problem
+            self.pop_size = integer(model._default_size(), "pop_size")
 
     def fresh(self) -> mealpy.Optimizer:
         """Reconstruct from constructor inputs without copying past histories."""
@@ -146,6 +168,7 @@ class MealpyAdapter(OptimizerAdapter):
         self.best = None
         self.population = []
         self.population_source = "native"
+        self.configure_size(problem)
         m = self.model = self.fresh()
         starting_solutions = self.prepare_starts(problem, starting_solutions, seed)
         window = None
@@ -207,7 +230,9 @@ def make_adapter(spec: Any) -> OptimizerAdapter:
     if callable(spec) and not isinstance(spec, (mealpy.Optimizer, OptimizerAdapter)):
         spec = spec()
     if isinstance(spec, MealpyAdapter):
-        return MealpyAdapter(spec.prototype)
+        adapter = MealpyAdapter(spec.prototype)
+        adapter.pop_size = spec.pop_size
+        return adapter
     if isinstance(spec, OptimizerAdapter):
         return deepcopy(spec)
     if isinstance(spec, mealpy.Optimizer):

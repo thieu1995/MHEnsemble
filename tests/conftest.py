@@ -52,6 +52,10 @@ def registered_model(cls, epoch=5):
     if cls is m.CRO.OCRO:
         epoch = max(4, epoch)
     overrides = {
+        m.EfficientGO.OriginalEfficientGO: dict(inner_evals=32),
+        m.SACCEAMII.OriginalSACCEAMII: dict(group_size=2, inner_epoch=2),
+        m.L2SMEA.OriginalL2SMEA: dict(n_lines=3, inner_epoch=2),
+        m.SADESammon.OriginalSADESammon: dict(n_trials=8),
         m.COCMA.OriginalCOCMA: dict(block_size=2),
         m.HCC.OriginalHCC: dict(block_size=2),
         m.ICA.OriginalICA: dict(empire_count=3),

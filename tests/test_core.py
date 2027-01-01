@@ -12,6 +12,7 @@ from conftest import Counter, registered_model, verify
 import mhensemble as mh
 from mhensemble.adapters import STATEFUL_CLASSES, MealpyAdapter, MealpyStepAdapter, OptimizerAdapter
 from mhensemble.core import BudgetExhausted, allocate
+from mhensemble.core.problem import normalize
 
 
 def test_concurrent_claims_and_source_limits():
@@ -191,6 +192,7 @@ def test_identifiers_and_settings(models, problem):
 def test_verified_black_box(cls, problem):
     source = registered_model(cls, 3)
     adapter = MealpyAdapter(source)
+    adapter.configure_size(normalize(problem))
     x = np.zeros((adapter.pop_size, 4))
     x[1:] = np.random.default_rng(24).uniform(-3, 3, x[1:].shape)
     original = x.copy()

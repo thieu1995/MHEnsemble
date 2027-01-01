@@ -12,7 +12,7 @@ from mhensemble.adapters import STATEFUL_CLASSES, MealpyAdapter, MealpyStepAdapt
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_interrupted_population_contains_only_measured_pairs(cls, problem):
     native = registered_model(cls)
-    cap = MealpyStepAdapter(native).initialization_cost + 2
+    cap = MealpyStepAdapter(native).initialization_cost_for(problem) + 2
     adapter = MealpyAdapter(native)
     result = adapter.solve(problem, max_evaluations=cap, seed=11)
     calls = problem["obj_func"].calls

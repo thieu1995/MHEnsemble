@@ -12,6 +12,7 @@ from mealpy.utils.continuous import ContinuousSearch
 from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, EvaluationBudget, integer
 from ..core.evaluator import ObjectiveEvaluator
+from ..core.problem import normalize
 from .base import MealpyAdapter, make_adapter
 from .migration import install_migrant, sort_recipients
 from .registry import BOUNDED_EPOCHS, DYNAMIC_STATE, EPOCH_STATE, STATEFUL_CLASSES
@@ -121,11 +122,18 @@ class MealpyStepAdapter:
         self._next_origin = 0
         self._defer_sort = False
 
+    def initialization_cost_for(self, problem) -> int:
+        """Resolve dimension-dependent design sizes without calling the objective."""
+        self.adapter.configure_size(normalize(problem))
+        return self.initialization_cost
+
     @property
     def initialization_cost(self) -> int:
         """Nominal calls to create a fresh population including opposition trials."""
         cls = type(self.adapter.prototype)
         size = self.adapter.pop_size
+        if size is None:
+            raise ValueError("Use initialization_cost_for(problem) for dimension-dependent designs")
         if cls in (m.GWO.OGWO, m.TWO.EnhancedTWO, m.SLO.ModifiedSLO, m.SLO.ImprovedSLO):
             return 2 * size
         if cls in (m.DO.OriginalDO, m.SARO.DevSARO, m.SARO.OriginalSARO, m.HCO.OriginalHCO):
@@ -176,6 +184,7 @@ class MealpyStepAdapter:
         self.name = name or type(opt).__name__
         self.ceiling = ceiling
         backend = evaluator.bind(self.name, ceiling, save_population=save_population)
+        self.adapter.configure_size(backend)
         opt.check_problem(backend, seed)
         opt.check_mode_and_workers("single", None)
         opt.check_termination("start", None, None)

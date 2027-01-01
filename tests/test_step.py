@@ -188,8 +188,8 @@ def test_documented_registry():
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_partial_generation_restores_population(cls, problem):
     adapter = MealpyStepAdapter(registered_model(cls))
-    initial = adapter.initialization_cost
-    if cls in (m.HCO.OriginalHCO, m.GPSO.OriginalGPSO):
+    initial = adapter.initialization_cost_for(problem)
+    if cls in (m.HCO.OriginalHCO, m.GPSO.OriginalGPSO, m.SACCEAMII.OriginalSACCEAMII):
         # Rejection sampling and local refinement are data dependent. Measure the same native start.
         probe = MealpyStepAdapter(registered_model(cls)).initialize(
             {**problem, "obj_func": Counter()}, seed=6

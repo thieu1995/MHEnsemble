@@ -93,6 +93,8 @@ class Run:
         self.ev.register(name)
         self.times[name] = 0.0
         self.metadata["seeds"][name] = []
+        if isinstance(adapter, MealpyAdapter):
+            adapter.configure_size(self.problem)
         if adapter:
             self.metadata["optimizers"][name] = serializable(adapter.configuration())
 

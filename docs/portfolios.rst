@@ -128,3 +128,11 @@ Share records between natural, limited-memory and single-parent strategies.
 
 .. literalinclude:: ../examples/42_search_distributions.py
    :language: python
+
+Dimension-dependent designs and surrogate populations
+-----------------------------------------------------
+
+Inspect automatic design sizes and count native measurements across three islands.
+
+.. literalinclude:: ../examples/43_surrogate_islands.py
+   :language: python
