@@ -42,7 +42,9 @@ processes. The migration interval, stagnation and diversity triggers
 apply to the sending island. Each edge carries its latest pending packet
 until the destination becomes idle. Set ``async_order="deterministic"``
 with a fixed seed and no time limit for repeatable publication order
-while searches run concurrently. See :doc:`island` for dispatch
+while searches run concurrently. To capture a live completion schedule,
+choose ``async_order="record"`` and use ``"replay"`` with the saved
+``async_schedule`` for a new experiment. See :doc:`island` for dispatch
 order, expiration, evaluation counts and reproducibility.
 
 Interpretation and cost

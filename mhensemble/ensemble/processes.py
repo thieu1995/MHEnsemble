@@ -142,6 +142,8 @@ class ProcessEngine(Engine):
             replacement="worst",
             acceptance=None,
             island_budgets=None,
+            async_order="arrival",
+            async_schedule=None,
             n_jobs=1,
             error_policy="raise",
             seed=run.metadata["entropy"],

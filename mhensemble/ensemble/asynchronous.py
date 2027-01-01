@@ -47,6 +47,7 @@ class AsynchronousMigration:
         self.predicted: dict[str, int] = {}
         self.due: dict[Future, tuple[int, int]] = {}
         self.schedule: list[str] = []
+        self.replay = deque(self.policy.async_schedule or ())
 
     def _estimate(self, name: str, initialize: bool) -> int:
         """Estimate the next local cost in calls, independent of wall-clock latency."""
@@ -63,6 +64,16 @@ class AsynchronousMigration:
         """Choose a publication boundary while all dispatched workers can execute."""
         if self.order == "deterministic":
             return min(self.due, key=self.due.__getitem__)
+        if self.order == "replay":
+            if not self.replay:
+                raise ValueError("async_schedule ended before all intervals were published")
+            expected = self.replay.popleft()
+            for future, (name, _, _) in self.running.items():
+                if name == expected:
+                    return future
+            raise ValueError(
+                f"Cannot replay async_schedule. {expected!r} has no dispatched interval"
+            )
         return self.done.get()
 
     def _retire(self, name: str) -> None:
@@ -145,7 +156,7 @@ class AsynchronousMigration:
             self.running[future] = (name, initialize, before)
             if self.order == "deterministic":
                 self.due[future] = (due, slot)
-            else:
+            elif self.order != "replay":
                 future.add_done_callback(self.done.put)
             return
 
@@ -181,6 +192,8 @@ class AsynchronousMigration:
             else:
                 self._retire(name)
             self._dispatch(pool, slot)
+        if self.replay:
+            raise ValueError("async_schedule contains extra intervals after termination")
         for name in tuple(self.open):
             self._retire(name)
         metadata = dict(self.stats, cycles=self.cycles, order=self.order)

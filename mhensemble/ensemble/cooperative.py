@@ -34,6 +34,7 @@ class CooperativeEnsemble(IterativeEnsemble):
     parallel_backend: str = "thread"
     migration_mode: str = "synchronous"
     async_order: str = "arrival"
+    async_schedule: Sequence[str] | None = None
     parallel: ClassVar[bool] = True
 
     def validate_parameters(self) -> None:
@@ -44,8 +45,20 @@ class CooperativeEnsemble(IterativeEnsemble):
 
         if self.migration_mode not in ("synchronous", "asynchronous", "sync", "async"):
             raise ValueError("migration_mode must be 'synchronous' or 'asynchronous'")
-        if self.async_order not in ("arrival", "deterministic"):
-            raise ValueError("async_order must be 'arrival' or 'deterministic'")
+        if self.async_order not in ("arrival", "deterministic", "record", "replay"):
+            raise ValueError("async_order must be 'arrival', 'deterministic', 'record' or 'replay'")
+        if self.async_order == "record" and not self.save_history:
+            raise ValueError("Recording an asynchronous schedule requires save_history=True")
+        if self.async_order == "replay":
+            if (
+                not isinstance(self.async_schedule, Sequence)
+                or isinstance(self.async_schedule, str)
+                or not self.async_schedule
+                or not all(isinstance(k, str) for k in self.async_schedule)
+            ):
+                raise ValueError("Supply a nonempty async_schedule of optimizer names for replay")
+        elif self.async_schedule is not None:
+            raise ValueError("async_schedule requires async_order='replay'")
         if self.async_order != "arrival":
             if self.migration_mode not in ("asynchronous", "async"):
                 raise ValueError("async_order requires asynchronous migration")
@@ -145,6 +158,10 @@ class CooperativeEnsemble(IterativeEnsemble):
                     run.history.migrations.append(event)
 
     def _optimize(self, run: Run) -> None:
+        if self.async_schedule is not None:
+            unknown = set(self.async_schedule).difference(run.names)
+            if unknown:
+                raise ValueError(f"Unknown optimizer names in async_schedule: {sorted(unknown)}")
         integer(self.migration_size, "migration_size")
         interval = integer(self.migration_interval, "migration_interval")
         if self.stagnation is not None:

@@ -160,3 +160,37 @@ interval per worker, even with history off.
 
 .. literalinclude:: ../examples/64_reproducible_async.py
    :language: python
+
+Recording and replaying a live schedule
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Choose ``async_order="record"`` with history enabled to study schedules
+driven by actual worker latency. The coordinator takes the next finished
+interval, publishes all of its measurements in local order and applies the
+same migration rules as in deterministic publication. A fast worker can
+send several times while another worker is still computing. The resulting
+order can differ on each fresh recording. The default ``"arrival"`` mode
+exposes individual observations immediately. Recording at interval
+boundaries is a distinct protocol. An old arrival-mode migration log is
+insufficient to reconstruct it.
+
+Save the result as JSON. Pass
+``result.metadata["asynchronous"]["schedule"]`` as ``async_schedule`` with
+``async_order="replay"``. A schedule from deterministic publication also
+works. Replay waits for each named in-flight interval in turn. Unknown
+names and malformed schedules fail validation. If an expected interval
+is unavailable or the schedule is too short or long, the run raises an
+error. Such mismatches may only become apparent after consuming calls.
+Use the same seed, effective worker count, island order, quotas, problem,
+policies and optimizer settings. The schedule contains names alone and
+cannot detect all configuration changes. Verify trajectories against the
+original result. Recording and replay both require an explicit seed and
+no wall-clock limit.
+
+Each replay is a fresh experiment and charges all evaluations again.
+For continuation of a paused single-worker experiment see
+:doc:`checkpoints`. Replay reproduces publication and migration decisions.
+Physical call order, elapsed time and process IDs can change.
+
+.. literalinclude:: ../examples/65_replay_async.py
+   :language: python

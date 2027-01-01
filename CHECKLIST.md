@@ -95,6 +95,9 @@ and step semantics separate. No publication or remote changes.
 - [x] Verify [deterministic asynchronous publication](examples/64_reproducible_async.py)
   with reversed worker latency, stateful and restart searches, both
   parallel backends, reevaluation, partial intervals and local triggers.
+- [x] [Record and replay](examples/65_replay_async.py) interval order
+  under forced concurrency, including expired or superseded packets,
+  unequal assignments, shared archives and invalid schedules.
 
 ## Local verification for 0.1.0
 
