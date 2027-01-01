@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 281 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 290 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 120 classes have no stateful registration. The read-only
+The other 111 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -327,6 +327,21 @@ evaluates a central ion and P ligands. DevTPO and OriginalCLCO overwrite
 native starts, so explicit starts and restarted exchanges are rejected.
 Both accept migration after initialization. Short tests use three empires,
 SARO mu = 4 and OCRO restart_count = 2 with at least four epochs.
+
+Cooperative subspaces and incremental swarms
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``CCPSO2.OriginalCCPSO2``, ``COCMA.OriginalCOCMA``, ``COEA.OriginalCOEA``,
+``COSYNE.OriginalCOSYNE``, ``CPSO.OriginalCPSO``, ``GPSO.OriginalGPSO``,
+``HCC.OriginalHCC``, ``IPSO.OriginalIPSO``, ``SPSOL.OriginalSPSOL``.
+
+Use FloatVar bounds. Incoming full vectors reset per-component scores to
+infinity until evaluated in context. COEA resets the corresponding gene
+rates. An improved record translates local CMA means while retaining each
+block's covariance, paths and age. HCC also replaces the upper-level slot.
+IPSO starts with one particle and grows toward capacity. GPSO's initial
+gradient refinement uses additional, data-dependent objective calls.
+The stated population size is only a lower bound for this setup.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

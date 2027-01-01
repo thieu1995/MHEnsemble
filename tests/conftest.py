@@ -52,6 +52,8 @@ def registered_model(cls, epoch=5):
     if cls is m.CRO.OCRO:
         epoch = max(4, epoch)
     overrides = {
+        m.COCMA.OriginalCOCMA: dict(block_size=2),
+        m.HCC.OriginalHCC: dict(block_size=2),
         m.ICA.OriginalICA: dict(empire_count=3),
         m.SARO.OriginalSARO: dict(mu=4),
         m.SARO.DevSARO: dict(mu=4),

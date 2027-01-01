@@ -112,3 +112,11 @@ Check initialization costs and start support before combining native hierarchies
 
 .. literalinclude:: ../examples/40_special_initialization.py
    :language: python
+
+Cooperative subspaces and incremental swarms
+--------------------------------------------
+
+Exchange full solutions across differently partitioned search spaces.
+
+.. literalinclude:: ../examples/41_coevolution.py
+   :language: python

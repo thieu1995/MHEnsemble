@@ -336,7 +336,20 @@ STRUCTURED_POPULATIONS = (
     m.WCA.OriginalWCA,
 )
 
+COEVOLUTION = (
+    m.CCPSO2.OriginalCCPSO2,
+    m.COCMA.OriginalCOCMA,
+    m.COEA.OriginalCOEA,
+    m.COSYNE.OriginalCOSYNE,
+    m.CPSO.OriginalCPSO,
+    m.GPSO.OriginalGPSO,
+    m.HCC.OriginalHCC,
+    m.IPSO.OriginalIPSO,
+    m.SPSOL.OriginalSPSOL,
+)
+
 STATEFUL_CLASSES = (
+    *COEVOLUTION,
     *STRUCTURED_POPULATIONS,
     *GROUPED_SEARCHES,
     *SCHEDULED_SWARMS,
@@ -351,6 +364,8 @@ STATEFUL_CLASSES = (
     *BOUNDED_CLASSES,
     *WOLF_AND_WHALE_VARIANTS,
 )
+
+DYNAMIC_STATE = (*COEVOLUTION,)
 
 # The documented Module.Class names are data, never dynamic imports.
 STATEFUL_BY_NAME = MappingProxyType(

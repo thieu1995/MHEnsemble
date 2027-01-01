@@ -189,8 +189,8 @@ def test_documented_registry():
 def test_partial_generation_restores_population(cls, problem):
     adapter = MealpyStepAdapter(registered_model(cls))
     initial = adapter.initialization_cost
-    if cls is m.HCO.OriginalHCO:
-        # Rejection sampling is data dependent. Measure the same native start.
+    if cls in (m.HCO.OriginalHCO, m.GPSO.OriginalGPSO):
+        # Rejection sampling and local refinement are data dependent. Measure the same native start.
         probe = MealpyStepAdapter(registered_model(cls)).initialize(
             {**problem, "obj_func": Counter()}, seed=6
         )

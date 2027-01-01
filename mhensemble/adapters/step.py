@@ -7,13 +7,14 @@ from time import perf_counter
 
 import mealpy as m
 import numpy as np
+from mealpy.utils.continuous import ContinuousSearch
 
 from ..core.archive import Candidate
 from ..core.budget import BudgetExhausted, EvaluationBudget, integer
 from ..core.evaluator import ObjectiveEvaluator
 from .base import MealpyAdapter, make_adapter
 from .migration import install_migrant, sort_recipients
-from .registry import BOUNDED_EPOCHS, EPOCH_STATE, STATEFUL_CLASSES
+from .registry import BOUNDED_EPOCHS, DYNAMIC_STATE, EPOCH_STATE, STATEFUL_CLASSES
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,23 @@ class _EpochCheckpoint:
 
     def __init__(self, opt: m.Optimizer):
         keys = ("pop", "g_best", "g_worst", "generator", "rng", *EPOCH_STATE.get(type(opt), ()))
+        self.original_keys = set(vars(opt))
+        if type(opt) in DYNAMIC_STATE:
+            # Include nested models, changing populations and their shared arrays.
+            # Never follow the bound objective back to the evaluation ledger.
+            keys = self.original_keys.difference(
+                {
+                    "history",
+                    "problem",
+                    "logger",
+                    "validator",
+                    "termination",
+                    "parameters",
+                    "params_name_ordered",
+                    "_init_args",
+                    "_init_kwargs",
+                }
+            )
         # Some fields first appear inside evolve(). Others alias live agents.
         self.missing = [key for key in keys if not hasattr(opt, key)]
         state = {k: getattr(opt, k) for k in keys if k not in self.missing}
@@ -59,7 +77,7 @@ class _EpochCheckpoint:
 
     def restore(self, opt: m.Optimizer) -> None:
         """Roll back the native generation while retaining measured evaluations."""
-        for key in self.missing:
+        for key in set(vars(opt)) - self.original_keys:
             if hasattr(opt, key):
                 delattr(opt, key)
         for key, value in self.state.items():
@@ -312,6 +330,9 @@ class MealpyStepAdapter:
             self._next_origin += 1
             agent.update(mhensemble_origin=self._next_origin)
             self._origin[self._next_origin] = replace(p, provenance=p.provenance + (self.name,))
+            if isinstance(opt, ContinuousSearch):
+                # Native intermediate probes compete with the population in _record.
+                ContinuousSearch._finalize_agent(opt, agent)
             installed += 1
         if installed:
             ordered, opt.g_best = opt.update_global_best_agent(opt.pop, save=False)

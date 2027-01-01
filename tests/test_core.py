@@ -191,8 +191,8 @@ def test_identifiers_and_settings(models, problem):
 def test_verified_black_box(cls, problem):
     source = registered_model(cls, 3)
     adapter = MealpyAdapter(source)
-    x = np.zeros((12, 4))
-    x[1:] = np.random.default_rng(24).uniform(-3, 3, (11, 4))
+    x = np.zeros((adapter.pop_size, 4))
+    x[1:] = np.random.default_rng(24).uniform(-3, 3, x[1:].shape)
     original = x.copy()
     if adapter.supports_starts:
         p = adapter.solve(problem, max_evaluations=4000, seed=24, starting_solutions=x)
@@ -210,7 +210,8 @@ def test_verified_black_box(cls, problem):
         m.SA.GaussianSA: 2,
         m.SARO.DevSARO: 24,
         m.SARO.OriginalSARO: 24,
-    }.get(cls, 12)
+        m.IPSO.OriginalIPSO: 1 + source.epoch,
+    }.get(cls, adapter.pop_size)
     assert (
         len(adapter.population) == final_size
         and len(adapter.history.list_global_best_fit) == source.epoch
@@ -260,7 +261,7 @@ def test_cross_context_reevaluation(problem, models):
 
 @pytest.mark.parametrize("cls", STATEFUL_CLASSES)
 def test_threaded_restart_compatibility(cls, problem):
-    base = registered_model(cls, 40)
+    base = registered_model(cls, 60)
     independent = mh.IndependentEnsemble([base, base], n_jobs=2, seed=23, max_evaluations=90)
     result = independent.solve(problem)
     verify(result, problem, 90)
