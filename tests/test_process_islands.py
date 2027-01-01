@@ -157,7 +157,8 @@ class FailFirst:
 
 
 @pytest.mark.parametrize("policy", ["skip", "raise"])
-def test_worker_objective_error(models, problem, policy):
+@pytest.mark.parametrize("mode", ["stateful", "restart"])
+def test_worker_objective_error(models, problem, policy, mode):
     objective = FailFirst()
     problem["obj_func"] = objective
     model = CooperativeEnsemble(
@@ -165,6 +166,7 @@ def test_worker_objective_error(models, problem, policy):
         parallel_backend="process",
         n_jobs=2,
         max_evaluations=80,
+        execution_mode=mode,
         error_policy=policy,
         seed=5,
     )
@@ -177,7 +179,18 @@ def test_worker_objective_error(models, problem, policy):
         assert result.nfe == objective.counter.value
         assert len(result.metadata["errors"]) == 1
         assert result.termination_reason == "optimizer_error"
-        assert result.history.global_best[-1]["nfe"] == result.nfe
+        assert len(result.history.global_best) == result.nfe - 1
+        (failed,) = result.metadata["errors"]
+        assert result.optimizer_evaluations[failed] == 1
+        assert len(result.metadata["seeds"][failed]) == 1
+        # The same root seed must recover the same stream even after a skipped failure.
+        problem["obj_func"] = sphere
+        clean = model.set_params(
+            parallel_backend="thread",
+            n_jobs=1,
+            island_budgets=list(result.metadata["island_limits"].values()),
+        ).solve(problem)
+        assert result.metadata["seeds"] == clean.metadata["seeds"]
 
 
 def disconnect(x):

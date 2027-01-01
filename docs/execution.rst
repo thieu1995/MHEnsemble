@@ -181,7 +181,9 @@ reports success or failure immediately. Startup counts towards
 ``max_time``. A running call can finish past the deadline. Losing a
 worker aborts the solve even with ``error_policy="skip"``, since the
 status of an in-flight call may be unknown. An ordinary exception from
-the objective can disable just its island with that policy. Inspect
+the objective can disable just its island with that policy. The failed
+call counts toward the quota, and the random seed of that search remains
+in ``metadata["seeds"]`` for diagnosis. Inspect
 ``metadata["worker_pids"]`` and ``metadata["island_limits"]``.
 An interprocess round trip per call can dominate inexpensive objectives.
 
@@ -195,4 +197,19 @@ multiprocessing primitives from the spawn context for shared counters.
 Respect native BLAS thread limits to avoid oversubscription.
 
 .. literalinclude:: ../examples/59_process_islands.py
+   :language: python
+
+Auditing worker budgets
+-----------------------
+
+Use a shared count and minimum outside the optimizer to verify call totals
+and fitness across process boundaries. The example checks serial and
+spawned synchronous execution with the same explicit island limits before
+testing asynchronous delivery. For a longer local run set
+``MHE_BUDGET=50000 MHE_WORKERS=4`` before the script command. With larger
+budgets, increase optimizer epochs as needed. The verification suite
+uses coverage.py's multiprocessing and thread support to include both
+worker code and coordinator code in the coverage report.
+
+.. literalinclude:: ../examples/61_worker_budget_audit.py
    :language: python

@@ -112,7 +112,9 @@ def _worker(link: Connection, config, problem, adapters, streams, samplers, limi
                 else:
                     raise RuntimeError(f"Unknown island command {command!r}")
             except Exception:
-                link.send(("error", format_exc()))
+                # A failed first call still consumed the optimizer's random stream.
+                seeds = run.metadata["seeds"].get(name, []) if command == "advance" else []
+                link.send(("error", (format_exc(), seeds)))
             else:
                 link.send(("result", value))
 
@@ -243,7 +245,9 @@ class ProcessEngine(Engine):
                 run.ev.record_failure(name)
                 ticket = None
             elif event == "error" and ticket is None:
-                raise RuntimeError(f"Island {name} failed in a spawned worker\n{payload}")
+                detail, seeds = payload
+                run.metadata["seeds"][name].extend(seeds)
+                raise RuntimeError(f"Island {name} failed in a spawned worker\n{detail}")
             elif event == "result" and ticket is None:
                 return payload
             else:

@@ -80,6 +80,7 @@ python examples/01_quickstart.py
 python examples/50_registry_audit.py
 python examples/59_process_islands.py
 python examples/60_async_migration.py
+python examples/61_worker_budget_audit.py
 python -m benchmarks.run --config benchmarks/smoke.json
 python -m benchmarks.run --config benchmarks/registry.json
 python -m benchmarks.run --config benchmarks/strategies.json
