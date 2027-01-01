@@ -6,5 +6,6 @@ authors:
   - family-names: Nguyen
     given-names: Van Thieu
 version: 0.1.0
+date-released: 2027-01-01
 repository-code: "https://github.com/thieu1995/MHEnsemble"
 license: MIT

@@ -15,7 +15,7 @@ The reference is the unmodified PyPI wheel for MEALPY 3.2.0 on CPython 3.12.
 Count actual calls at the objective boundary. Preserve the best completed
 evaluation independently of epoch completion. Compare single-mode stepping
 with native single-mode execution before using it for migration. Keep restart
-and step semantics separate. No publication or remote changes.
+and step semantics separate. See [release notes](RELEASE.md) for the distribution contents.
 
 ## Registry expansion on `dev/0.1.0`
 
@@ -105,6 +105,12 @@ and step semantics separate. No publication or remote changes.
   across the single-task registry, including auxiliary populations, binary
   trees, permutations and repaired user starts.
 
+- [x] Add a [worked curve fit](docs/curve_fitting.rst) and complete
+  [example index](examples/README.md) with checks for held-out errors,
+  source allocations and recorded evaluation counts.
+- [x] Validate the tag-specific distribution workflow with actionlint
+  and check local artifacts with Twine and an independent installation.
+
 ## Local verification for 0.1.0
 
 Both environments used the published MEALPY 3.2.0 distribution on macOS
@@ -114,14 +120,14 @@ the numerical dependencies and exact registered optimizer classes.
 
 | Check | Observed outcome |
 |---|---|
-| CPython 3.12.13 with extras | 5,824 passed, 0 failed, 0 skipped |
-| CPython 3.10.20 with runtime dependencies and pytest | 5,813 passed, 0 failed, 11 optional tests skipped |
-| Statement coverage | 3,567 of 3,696 statements, 96.51% overall |
-| Coverage by component | Core 95.84%, ensemble 95.97%, budget 97.53%, adapters 98.55% |
+| CPython 3.12.13 with extras | 5,828 passed, 0 failed, 0 skipped |
+| CPython 3.10.20 with runtime dependencies and pytest | 5,817 passed, 0 failed, 11 optional tests skipped |
+| Statement coverage | 3,566 of 3,696 statements, 96.48% overall |
+| Coverage by component | Core 95.73%, ensemble 95.97%, budget 97.53%, adapters 98.55% |
 | Coverage with child processes | Process backend 94.42%, asynchronous scheduler 99.45%, checkpoints 93.05% |
-| Examples | 67 numbered scripts, custom allocation and README quick start succeeded |
+| Examples | 68 numbered scripts, custom allocation and README quick start succeeded |
 | Local checks | Ruff lint and format, Sphinx with warnings as errors, wheel, sdist and strict Twine checks passed |
-| Installation | Clean wheel with the all extra passed pip check and ran all 69 scripts outside the checkout |
+| Installation | Clean wheel with the all extra passed pip check and ran all 70 scripts outside the checkout |
 
 The full suite recorded 795 warnings and the minimum-dependency run
 recorded 261. MEALPY reports a version change in OriginalSHADE, deprecates
@@ -133,7 +139,7 @@ The observed objective values remained finite. The minimum-dependency
 run skipped tests for scikit-learn, OPFUNU and ENOPPY.
 The local builds used preinstalled build dependencies with
 `python -m build --no-isolation`. All 33 package Python files in the
-wheel and 179 package, test, example, documentation and benchmark files
+wheel and 183 package, test, example, documentation and benchmark files
 in the source archive matched their source bytes.
 
 ### Reproducing the release checks
@@ -237,8 +243,9 @@ environment to check package discovery outside the working tree.
 
 ### Boundaries and follow-up
 
-The GitHub workflows were prepared locally. Remote CI and the large research
-configuration have not been run. Synchronous threading requires thread-safe
+Remote CI and release status are available in
+[GitHub Actions](https://github.com/thieu1995/MHEnsemble/actions).
+The large research configuration has not been run. Synchronous threading requires thread-safe
 objectives and explicit limits for direct comparison to serial islands.
 A hard island quota retires the interrupted arm and keeps its measurements.
 Standalone stepping can extend the call cap during initialization or an
@@ -251,7 +258,7 @@ Process workers require picklable problems. The default asynchronous arrival
 order can change the outcome when the operating system schedules workers
 differently. Use a fixed seed and deterministic publication or replay a
 recorded interval schedule for repeatable results with pure objectives.
-Before publication, check the other Python and platform targets.
+Verify new Python and platform targets before adding compatibility claims.
 Revisit DS_GWO if a published MEALPY release adds a native update.
 Test more long runs and problem dimensions, especially
 for variable-cost initialization, shrinking populations and binary trees.

@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2027-01-01)
+
+This first release targets Python 3.10+ and MEALPY 3.2.0. See the [release notes](RELEASE.md), [example catalog](examples/README.md) and [compatibility matrix](docs/compatibility.rst).
+
+- Add a worked decay-curve example with separate optimization and held-out evaluation.
 
 - Resume interrupted native initialization with saved starts, per-variable generators and auxiliary populations.
 - Checkpoint concurrent ordered island searches and validate all recorded streams before live work resumes.

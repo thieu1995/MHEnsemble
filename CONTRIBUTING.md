@@ -14,9 +14,30 @@ python -m twine check --strict dist/*
 
 Keep integration inside MHEnsemble. Add an external counter test for each new evaluation path. A new stateful registration needs seeded comparisons against an unmodified PyPI release, including population, random streams, memory, objective counts, convergence and migration tests. Describe additional assumptions in the compatibility guide.
 
-Use a focused pull request with runnable examples and citations for scientific changes. Report costs and negative results. For local releases update version, citation and changelog together. Install the wheel into a new environment and run the quick start outside the checkout. The manual release workflow uploads workflow artifacts for review.
+Use a focused pull request with runnable examples and citations for scientific changes. Report costs and negative results. For releases update the version, citation, changelog, versioned URLs and release notes together. Install the wheel into a clean environment and run the quick start outside the checkout.
 
 Develop on `dev/0.1.0`. Commit each completed feature separately with its
 tests, documentation and runnable example. Register exact optimizer classes
 only after checking their native lifecycle, per-slot memory and state after
 an interrupted epoch. Update the compatibility guide in the same commit.
+
+## Release verification
+
+The distribution workflow builds an sdist, wheel, zipped HTML manual
+and SHA-256 checksums. Pull requests, main branch pushes and manual
+dispatches only build and verify artifacts. Publishing is limited to the
+explicitly configured release tag in the upstream repository.
+
+For 0.1.0, verify CI on the exact source revision and check that the
+package version matches the intended tag. The `v0.1.0` tag push creates
+the GitHub release. The separate PyPI job uses the same archived files
+and a Trusted Publisher for owner `thieu1995`, repository `MHEnsemble`,
+workflow `release.yml` and environment `pypi`. Configure a pending
+publisher on PyPI before the first upload. Avoid copying credentials
+into the repository. Only the PyPI job can request an OIDC token.
+
+If publishing fails, inspect the failed job and check the existing
+PyPI files before retrying. Re-run only the failed job to reuse the
+verified artifacts. Never move a public tag or overwrite a distribution.
+For a subsequent version update the release tag filter and job condition
+in a reviewed change.
