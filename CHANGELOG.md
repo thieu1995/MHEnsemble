@@ -1,5 +1,18 @@
 # Changelog
 
+## 📖 0.1.1 · 2027-01-01
+
+### 🌐 Online documentation
+
+- Published the [user guide](https://mhensemble.readthedocs.io/en/latest/) on Read the Docs with a searchable [API reference](https://mhensemble.readthedocs.io/en/latest/api.html), source links and a separate guide for each ensemble.
+- Added an [index of all 69 examples](https://mhensemble.readthedocs.io/en/latest/examples.html). Each entry opens the code in its chapter and offers the individual Python file.
+- Added worked examples for maximization, matched budgets, OPFUNU benchmarks and ENOPPY gear design.
+
+### 🔗 Project links
+
+- Linked the README, PyPI and release notes directly to the online manual. Added matching clickable badges to the README and documentation home page.
+- Added automated checks for links, code anchors and script downloads. The optimizers, ensemble algorithms and public Python interfaces are unchanged.
+
 ## 🚀 0.1.0 · 2027-01-01
 
 The first release of MHEnsemble brings nine ways to coordinate single-objective optimizers under a shared evaluation budget. Requires Python 3.10+ and MEALPY 3.2.0.

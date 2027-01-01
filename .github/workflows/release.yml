@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ["v0.1.0", "pypi/0.1.0"]
+    tags: ["v0.1.1"]
 
 permissions:
   contents: read
@@ -26,7 +26,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -49,14 +48,10 @@ jobs:
           python -I 68_curve_fitting.py
           version="$(python -I -c 'from importlib.metadata import version; print(version("mhensemble"))')"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" == "v$version" || "$GITHUB_REF_NAME" == "pypi/$version" ]]
+            test "$GITHUB_REF_NAME" = "v$version"
           fi
-          echo "MHE_VERSION=$version" >> "$GITHUB_ENV"
-      - name: Check the PyPI build against the published Python sources and current README
-        if: github.ref == 'refs/tags/pypi/0.1.0'
+      - name: Check the PyPI description and online documentation links
         run: |
-          git merge-base --is-ancestor "v$MHE_VERSION" HEAD
-          git diff --exit-code "v$MHE_VERSION" HEAD -- mhensemble
           python - <<'PY'
           from email import message_from_string
           from pathlib import Path
@@ -64,19 +59,24 @@ jobs:
 
           with ZipFile(next(Path("dist").glob("*.whl"))) as wheel:
               metadata = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
-              description = message_from_string(wheel.read(metadata).decode()).get_payload()
+              package = message_from_string(wheel.read(metadata).decode())
+              description = package.get_payload()
+              links = dict(item.split(", ", 1) for item in package.get_all("Project-URL"))
+              base = "https://mhensemble.readthedocs.io/en/latest/"
+              for name, page in {"Documentation": "", "Examples": "examples.html", "API Reference": "api.html"}.items():
+                  if links.get(name) != base + page or base + page not in description:
+                      raise SystemExit(f"Missing online {name} link in the wheel.")
               if description.strip() != Path("README.md").read_text(encoding="utf-8").strip():
                   raise SystemExit("The PyPI description must match the README.")
           PY
-      - name: Prepare the HTML manual, release notes and checksums
+      - name: Verify Sphinx and prepare the release checksums
         run: |
           . "$RUNNER_TEMP/mhe/bin/activate"
           python -m pip install sphinx sphinx-rtd-theme
           python -m sphinx -W -E -b html docs docs/_build/html
           mkdir release
           cp dist/*.whl dist/*.tar.gz release/
-          (cd docs/_build/html && zip -qr "$GITHUB_WORKSPACE/release/mhensemble-$MHE_VERSION-docs.zip" .)
-          (cd release && sha256sum *.whl *.tar.gz *.zip > SHA256SUMS)
+          (cd release && sha256sum *.whl *.tar.gz > SHA256SUMS)
           cp RELEASE.md release/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -86,7 +86,7 @@ jobs:
 
   github-release:
     needs: build
-    if: github.repository == 'thieu1995/MHEnsemble' && github.event_name == 'push' && github.ref == 'refs/tags/v0.1.0'
+    if: github.repository == 'thieu1995/MHEnsemble' && github.event_name == 'push' && github.ref == 'refs/tags/v0.1.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,7 +94,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mhensemble-distributions
-      - name: Publish the verified distributions and manual
+      - name: Publish the verified distributions and release notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -102,11 +102,10 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "MHEnsemble $GITHUB_REF_NAME" --notes-file RELEASE.md \
-            *.whl *.tar.gz *.zip SHA256SUMS
+            *.whl *.tar.gz SHA256SUMS
 
   pypi:
-    needs: build
-    if: github.repository == 'thieu1995/MHEnsemble' && github.event_name == 'push' && github.ref == 'refs/tags/pypi/0.1.0'
+    needs: github-release
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
