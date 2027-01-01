@@ -50,8 +50,8 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 | WeightedEnsemble | Combine incumbents after optional parallel searches | black_box | stateful |
 | SequentialEnsemble | Chained starts and stage budgets | black_box | stateful |
 | StackingEnsemble | Refine [parallel base searches](examples/55_parallel_levels.py) using elites, an archive, simplex weights or blocks | black_box | stateful |
-| CooperativeEnsemble | Exchange populations or archive elites after each synchronous round | restart | stateful |
-| IslandEnsemble | [Synchronous parallel islands](examples/56_parallel_islands.py) on directed or undirected graphs | restart | stateful |
+| CooperativeEnsemble | Exchange populations or archive elites at shared or local boundaries | restart | stateful |
+| IslandEnsemble | [Parallel islands](examples/56_parallel_islands.py) on directed or undirected graphs | restart | stateful |
 | AdaptiveEnsemble | Reallocate intervals from measured progress | restart | stateful |
 | BanditEnsemble | Select an arm with bounded rewards | restart | stateful |
 | LearnedEnsemble | Select with an offline regressor | restart | stateful |
@@ -59,6 +59,8 @@ Set `minmax="max"` for maximization. Each solve creates fresh optimizers and ind
 Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. Independent, weighted, sequential and stacking runs default to `black_box` and can also [step each stage](examples/52_stateful_stages.py). Repeated sequential stages always start fresh. See the [verified class registry](docs/compatibility.rst) for the exact MEALPY classes and [runnable portfolios](docs/portfolios.rst) for family-specific examples. Inspect an instance with `mhensemble.adapters.capabilities(optimizer)` or import `STATEFUL_CLASSES` from `mhensemble.adapters`. MEALPY 3.2.0's `GWO.DS_GWO` inherits an empty evolution method and is rejected before optimization. Restarting transfers positions into a fresh solve and evaluates starts again. DevTPO, OriginalCLCO and OriginalPSS need [explicit transfer after native initialization](examples/57_native_transfers.py).
 
 Cooperative and island searches support [persistent worker processes](examples/59_process_islands.py). Set `parallel_backend="process"` and `n_jobs=2` in a guarded Python script with an importable objective. Each stateful island stays on its assigned worker. The parent grants every objective call, including migrant re-evaluations. Threads remain the default.
+
+Set `migration_mode="asynchronous"` for [exchange at local boundaries](examples/60_async_migration.py) with threads or processes. Faster islands can continue while others are still evolving. Each edge retains the latest waiting snapshot. Inspect `result.metadata["asynchronous"]` for delivery counts. With concurrent workers, arrival order and results may vary at a fixed seed. Synchronous migration remains the default.
 
 The registry covers **398 exact classes** in MEALPY 3.2.0. This count includes variants. Tests compare every objective call against seeded native runs in both directions and check two-way migration with a DE island for real-valued cases. ACO and BSPGA have separate native and homogeneous island tests on permutations and binary strings. Use `mhensemble.adapters.STATEFUL_BY_NAME` to look up qualified names such as `GWO.OGWO` and `PSO.CL_PSO`. The [Python example](examples/38_registered_names.py) and [benchmark configuration](benchmarks/registry.json) use the same names.
 
@@ -77,6 +79,7 @@ python -m pytest --cov=mhensemble --cov-report=term-missing
 python examples/01_quickstart.py
 python examples/50_registry_audit.py
 python examples/59_process_islands.py
+python examples/60_async_migration.py
 python -m benchmarks.run --config benchmarks/smoke.json
 python -m benchmarks.run --config benchmarks/registry.json
 python -m benchmarks.run --config benchmarks/strategies.json

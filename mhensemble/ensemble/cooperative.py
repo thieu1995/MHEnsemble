@@ -1,4 +1,4 @@
-"""Synchronous island and shared-archive cooperation."""
+"""Synchronous and asynchronous island and shared-archive cooperation."""
 
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -10,13 +10,13 @@ import numpy as np
 
 from ..core.base import Run, diversity
 from ..core.budget import allocate, integer
-from ..migration import replacement_index, select_migrants, topology_matrix
+from ..migration import MigrationPacket, replacement_index, select_migrants, topology_matrix
 from .engine import Engine, IterativeEnsemble
 
 
 @dataclass
 class CooperativeEnsemble(IterativeEnsemble):
-    """Exchange solutions from frozen snapshots between synchronous search rounds."""
+    """Exchange evaluated snapshots synchronously or at local search boundaries."""
 
     topology: Any = "fully_connected"
     migration_interval: int = 5
@@ -32,6 +32,7 @@ class CooperativeEnsemble(IterativeEnsemble):
     reevaluate: bool = False
     island_budgets: Sequence[int] | None = None
     parallel_backend: str = "thread"
+    migration_mode: str = "synchronous"
     parallel: ClassVar[bool] = True
 
     def validate_parameters(self) -> None:
@@ -40,47 +41,51 @@ class CooperativeEnsemble(IterativeEnsemble):
         if self.parallel_backend not in ("thread", "process"):
             raise ValueError("parallel_backend must be 'thread' or 'process'")
 
+        if self.migration_mode not in ("synchronous", "asynchronous", "sync", "async"):
+            raise ValueError("migration_mode must be 'synchronous' or 'asynchronous'")
+
+    def _packet(self, run: Run, source: str, cycle: int, trigger: str) -> MigrationPacket | None:
+        """Select a frozen snapshot on the coordinator after the source has stopped writing."""
+        pop = run.population.get(source, [])
+        if not pop or source in run.failed:
+            return None
+        if self.sharing != "population":
+            pop = run.ev.shared_candidates(source, archive=self.sharing == "archive")
+        if not pop:
+            return None
+        points = select_migrants(pop, self.migration_size, self.selection, run.ev.sign, run.rng)
+        if not points:
+            return None
+        return MigrationPacket(source, tuple(points), cycle, trigger, run.budget.nfe)
+
     def _migrate(self, engine: Engine, edges: np.ndarray, cycle: int, trigger: str) -> None:
         r = engine.run
-        ev = r.ev
         active = engine.active()
-        outgoing = {}
-        for source in r.names:
-            pop = r.population.get(source, [])
-            if not pop or source in r.failed:
-                continue
-            if self.sharing == "global_best":
-                pop = [ev.best] if source == ev.best.source else []
-            elif self.sharing == "archive":
-                pop = [p for p in ev.archive.top() if p.source == source]
-            if pop:
-                outgoing[source] = select_migrants(
-                    pop, self.migration_size, self.selection, ev.sign, r.rng
-                )
+        outgoing = [self._packet(r, name, cycle, trigger) for name in r.names]
         for j, dest in enumerate(r.names):
             if r.budget.reason:
                 break
             if dest not in active or not r.population.get(dest):
                 continue
-            with engine.migration_batch(dest):
-                self._receive(engine, dest, edges[:, j], outgoing, cycle, trigger)
+            packets = [outgoing[i] for i in np.flatnonzero(edges[:, j]) if outgoing[i]]
+            if packets:
+                with engine.migration_batch(dest):
+                    self._receive(engine, dest, packets)
 
     def _receive(
         self,
         engine: Engine,
         dest: str,
-        incoming: np.ndarray,
-        outgoing: dict,
-        cycle: int,
-        trigger: str,
+        packets: Sequence[MigrationPacket],
+        destination_cycle: int | None = None,
     ) -> None:
         """Assign each destination slot at most once across all incoming edges."""
         run = engine.run
         current = run.population[dest]
         available = set(range(len(current)))
-        for i in np.flatnonzero(incoming):
-            source = run.names[i]
-            for point in outgoing.get(source, []):
+        for packet in packets:
+            source = packet.source
+            for point in packet.points:
                 if not available or run.budget.reason or dest in run.failed:
                     return
                 idx = replacement_index(
@@ -107,20 +112,25 @@ class CooperativeEnsemble(IterativeEnsemble):
                     available.remove(idx)
                     run.ev.credits[point.source]["accepted_migrants"] += 1
                 if run.ev.record:
-                    run.history.migrations.append(
-                        dict(
-                            cycle=cycle,
-                            nfe=run.budget.nfe,
-                            source=source,
-                            destination=dest,
-                            origin=point.source,
-                            accepted=idx is not None,
-                            index=idx,
-                            fitness=point.fitness,
-                            trigger=trigger,
-                            provenance=point.provenance,
-                        )
+                    event = dict(
+                        cycle=packet.cycle,
+                        nfe=run.budget.nfe,
+                        source=source,
+                        destination=dest,
+                        origin=point.source,
+                        accepted=idx is not None,
+                        index=idx,
+                        fitness=point.fitness,
+                        trigger=packet.trigger,
+                        provenance=point.provenance,
                     )
+                    if destination_cycle is not None:
+                        event.update(
+                            source_cycle=packet.cycle,
+                            destination_cycle=destination_cycle,
+                            sent_nfe=packet.sent_nfe,
+                        )
+                    run.history.migrations.append(event)
 
     def _optimize(self, run: Run) -> None:
         integer(self.migration_size, "migration_size")
@@ -175,7 +185,11 @@ class CooperativeEnsemble(IterativeEnsemble):
             engine = Engine(run, limits)
             session = nullcontext()
         run.metadata["parallel_backend"] = self.parallel_backend
-        if (self.n_jobs > 1 or self.parallel_backend == "process") and limits is None:
+        asynchronous = self.migration_mode in ("asynchronous", "async")
+        run.metadata["migration_mode"] = "asynchronous" if asynchronous else "synchronous"
+        if (
+            asynchronous or self.n_jobs > 1 or self.parallel_backend == "process"
+        ) and limits is None:
             # Every worker has a disjoint hard quota, even with unequal initial costs.
             surplus = run.budget.limit - sum(engine.initial.values())
             extra = allocate(surplus, np.ones(len(run.names)))
@@ -183,10 +197,20 @@ class CooperativeEnsemble(IterativeEnsemble):
                 k: engine.initial[k] + int(q) for k, q in zip(run.names, extra, strict=True)
             }
         run.metadata["island_limits"] = engine.limits.copy()
-        workers = ThreadPoolExecutor(max_workers=run.workers) if run.workers > 1 else nullcontext()
         with session:
-            with workers as pool:
-                self._rounds(engine, edges, interval, pool)
+            if asynchronous:
+                from .asynchronous import AsynchronousMigration
+
+                with ThreadPoolExecutor(max_workers=run.workers) as pool:
+                    AsynchronousMigration(engine, edges, interval).execute(pool)
+            else:
+                workers = (
+                    ThreadPoolExecutor(max_workers=run.workers)
+                    if run.workers > 1
+                    else nullcontext()
+                )
+                with workers as pool:
+                    self._rounds(engine, edges, interval, pool)
             engine.finish()
 
     def _rounds(
@@ -197,13 +221,7 @@ class CooperativeEnsemble(IterativeEnsemble):
 
         def advance(names: list[str], epochs: int) -> None:
             def execute(name: str) -> int:
-                size = run.adapters[name].pop_size
-                amount = (
-                    size if engine.stateful else size * (interval + 1) + engine.restart_setup[name]
-                )
-                return engine.advance(
-                    name, amount if epochs else engine.initial[name], epochs=epochs
-                )
+                return engine.advance_island(name, interval, initialize=epochs == 0)
 
             if pool is None:
                 for name in names:
@@ -237,6 +255,6 @@ class CooperativeEnsemble(IterativeEnsemble):
 
 @dataclass
 class IslandEnsemble(CooperativeEnsemble):
-    """Synchronous islands with a directed ring as the default communication graph."""
+    """Independent islands with a directed ring as the default communication graph."""
 
     topology: Any = "ring"

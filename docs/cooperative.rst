@@ -14,7 +14,7 @@ In ``restart`` mode one round allocates up to
 With ``native_transfer="inject"``, the three special initializers described
 in :doc:`execution` receive their nominal setup cost in addition.
 Exchange is at restart boundaries. Short intervals can spend most calls
-on reinitialization. With ``n_jobs > 1`` workers complete a full round
+on reinitialization. In synchronous mode workers complete a full round
 before the coordinator selects migrants. Selection, acceptance and
 the replacement policy run on the coordinator. Injection and any
 re-evaluation run where the receiving optimizer lives. Use thread-safe
@@ -22,8 +22,8 @@ objectives with threads or picklable problems with
 ``parallel_backend="process"``. See :doc:`island` for fixed quotas and
 :doc:`execution` for worker ownership.
 
-Algorithm
----------
+Synchronous algorithm
+---------------------
 
 .. code-block:: text
 
@@ -32,6 +32,16 @@ Algorithm
    when triggered, freeze all outgoing selections
    apply acceptance and replacement rules once per destination slot
    repeat until the cap or all searches finish
+
+Asynchronous cooperation
+------------------------
+
+Choose ``migration_mode="asynchronous"`` to schedule each island at
+its own epoch or restart boundaries. This works with both threads and
+processes. The migration interval, stagnation and diversity triggers
+apply to the sending island. Each edge carries its latest pending packet
+until the destination becomes idle. See :doc:`island` for dispatch
+order, expiration, evaluation counts and reproducibility.
 
 Interpretation and cost
 -----------------------

@@ -1,11 +1,23 @@
-"""Synchronous graph construction, selection and replacement policies."""
+"""Migration snapshots, graph construction, selection and replacement policies."""
 
+from dataclasses import dataclass
 from math import ceil, sqrt
 
 import numpy as np
 
 from .core.archive import Candidate, diverse
 from .core.budget import integer
+
+
+@dataclass(frozen=True)
+class MigrationPacket:
+    """An outgoing snapshot with its source's local search boundary."""
+
+    source: str
+    points: tuple[Candidate, ...]
+    cycle: int
+    trigger: str
+    sent_nfe: int
 
 
 def topology_matrix(

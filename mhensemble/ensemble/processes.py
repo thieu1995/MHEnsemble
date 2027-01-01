@@ -67,6 +67,7 @@ def _advance(engine: Engine, name: str, amount: int, epochs: int, starts: list |
     return (
         run.population.get(name, []),
         engine.live(name),
+        engine.completed[name],
         run.metadata.pop("partial_initialization", False),
         {key: run.metadata.get(key, {}).pop(name, []) for key in _REPORTS},
     )
@@ -121,7 +122,6 @@ class ProcessEngine(Engine):
 
     def __init__(self, run: Run, limits=None):
         super().__init__(run, limits)
-        self.slots = {name: i % run.workers for i, name in enumerate(run.names)}
         self._channels = []
         self._stopped = set()
 
@@ -254,6 +254,7 @@ class ProcessEngine(Engine):
 
     def advance(self, name: str, amount: int, *, epochs: int = 1, reserve: int = 0) -> int:
         run = self.run
+        self.completed[name] = False
         before = run.count(name)
         amount = min(amount, self.limits[name] - before, run.budget.remaining - reserve)
         if amount <= 0 or run.budget.reason:
@@ -263,7 +264,10 @@ class ProcessEngine(Engine):
         if not self.stateful:
             kind = "restart_injection" if starts and self.restart_setup[name] else "solve"
         with run.segment(name, amount, kind):
-            pop, live, partial, reports = self._request(name, "advance", amount, epochs, starts)
+            pop, live, completed, partial, reports = self._request(
+                name, "advance", amount, epochs, starts
+            )
+            self.completed[name] = completed
             if not live:
                 self._stopped.add(name)
             if partial:

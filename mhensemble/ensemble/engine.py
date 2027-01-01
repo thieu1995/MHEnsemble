@@ -1,4 +1,4 @@
-"""Shared mechanics for synchronously advancing a portfolio."""
+"""Shared mechanics for advancing optimizer portfolios at safe boundaries."""
 
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -23,6 +23,8 @@ class Engine:
 
     def __init__(self, run: Run, limits=None):
         self.run = run
+        self.slots = {name: i % run.workers for i, name in enumerate(run.names)}
+        self.completed = dict.fromkeys(run.names, False)
         self.limits = limits or {k: run.budget.limit for k in run.names}
         self.stateful = run.config.execution_mode == "stateful"
         self.steps = {}
@@ -71,7 +73,7 @@ class Engine:
     @contextmanager
     def migration_batch(self, name: str):
         """Keep target indices stable and publish the sorted population at batch end."""
-        if self.stateful:
+        if self.stateful and not self.run.budget.reason:
             with self.steps[name].migration_batch():
                 yield
             self.run.population[name] = self.steps[name].get_population()
@@ -87,11 +89,20 @@ class Engine:
             return None
         return step.get_member(index)
 
+    def advance_island(self, name: str, interval: int, initialize: bool) -> int:
+        """Advance a single native epoch or a fresh restart interval."""
+        if initialize:
+            return self.advance(name, self.initial[name], epochs=0)
+        size = self.run.adapters[name].pop_size
+        amount = size if self.stateful else size * (interval + 1) + self.restart_setup[name]
+        return self.advance(name, amount, epochs=1)
+
     def advance(
         self, name: str, amount: int, *, epochs: int | None = None, reserve: int = 0
     ) -> int:
         """Advance by epochs or until meeting a soft call target at an epoch boundary."""
         r = self.run
+        self.completed[name] = False
         before = r.count(name)
         if self.stateful and self.steps[name].model is None and r.workers == 1:
             # Some initializers spend additional calls on trials or local search.
@@ -140,7 +151,9 @@ class Engine:
             and not r.budget.reason
         ):
             raise RuntimeError(f"{name} made no evaluations in a scheduled interval")
-        return r.count(name) - before
+        used = r.count(name) - before
+        self.completed[name] = bool(completed if self.stateful else used) and name not in r.failed
+        return used
 
     def finish(self) -> None:
         """Close initialized native histories exactly once."""

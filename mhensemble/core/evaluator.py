@@ -179,6 +179,13 @@ class ObjectiveEvaluator:
                     )
                 )
 
+    def shared_candidates(self, source: str, *, archive: bool) -> list[Candidate]:
+        """Freeze the source's published elites while other islands may be evaluating."""
+        with self._lock:
+            if archive:
+                return [p for p in self.archive.top() if p.source == source]
+            return [self.best] if self.best is not None and self.best.source == source else []
+
     def bind(
         self,
         name: str,

@@ -1,5 +1,5 @@
-Synchronous islands
-===================
+Island migration
+================
 
 Use separated populations to control diffusion. The adjacency matrix
 :math:`M_{ij}=1` permits transfer from i to j. ``topology`` accepts
@@ -10,8 +10,8 @@ diagonal. The last graph generator adds shortcuts to a ring.
 ``directed=False`` symmetrizes edges. A ring is directed by default.
 ``island_budgets`` supplies individual hard ceilings in optimizer order.
 
-Algorithm
----------
+Synchronous algorithm
+---------------------
 
 .. code-block:: text
 
@@ -29,7 +29,8 @@ The matrix costs O(K²) storage. Exchange scales with the number of edges,
 migration size and replacement cost. Frozen sends prevent multi-hop travel
 in one round. Incoming edge order can matter when target slots fill.
 Set ``n_jobs > 1`` to advance independent islands concurrently within each
-synchronous round. Before a round starts each island already has a hard
+synchronous round. The default ``migration_mode="synchronous"`` also
+accepts the abbreviation ``"sync"``. Before a round starts each island already has a hard
 call limit. If ``island_budgets`` is omitted, parallel stateful runs
 fund nominal initializations first and divide surplus calls equally.
 A budget too small for initialization is split as in :doc:`adaptive`.
@@ -51,3 +52,72 @@ Runnable examples
 
 .. literalinclude:: ../examples/59_process_islands.py
    :language: python
+
+Asynchronous migration
+----------------------
+
+Set ``migration_mode="asynchronous"`` (or ``"async"``) to let a
+fast worker start another interval while a slower island is still
+searching. This works for both ``IslandEnsemble`` and
+``CooperativeEnsemble`` with either ``parallel_backend``. Explicit
+``island_budgets`` or the same disjoint automatic quotas used by
+parallel synchronous runs bound all calls. A worker serves its assigned
+islands in rotation. With one worker the scheduler interleaves islands
+in a repeatable order and there is no computational overlap.
+
+.. code-block:: text
+
+   start one eligible island per available worker
+   when an island finishes its own interval
+       publish an immutable snapshot if the local trigger fires
+       replace the previous pending snapshot on each outgoing edge
+       return the island to its worker's queue if still active
+       pick the next island assigned to that worker
+       apply its waiting snapshots while its population is idle
+       advance that island without waiting for the other workers
+
+A stateful sender counts complete epochs after initialization. An
+interrupted epoch contributes measured points but sends no snapshot.
+Restart mode counts fresh search intervals and exchanges at each
+completed slice. A stateful receiver can accept at boundary zero, after
+native initialization. A restarting receiver first needs an evaluated
+population. Accepted rows are transferred to its next fresh solve.
+Each receiving batch uses source specification order, assigns each
+recipient slot at most once and defers native sorting to the end.
+
+Stagnation measures unchanged source best fitness across its own search
+intervals. Diversity uses the source's current population. These triggers
+take priority over the periodic trigger. For ``sharing="global_best"``,
+the incumbent owner sends the current ledger incumbent at publication.
+Archive sharing freezes that source's entries under the ledger lock.
+Workers never mutate another island's optimizer. Re-evaluation is charged
+to the recipient and can exhaust its quota before the next interval.
+
+Messages and reproducibility
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Each directed edge holds at most one packet of up to ``migration_size``
+candidates. The queue therefore needs at most O(E k d) coordinates for E
+edges, k migrants and dimension d. A newer packet supersedes a waiting one.
+Pending packets expire when the recipient finishes. In
+``metadata["asynchronous"]``, ``sent`` equals ``delivered`` plus
+``superseded`` plus ``expired``. Delivery counts packets passed to a
+replacement batch. Candidate acceptance is recorded separately in
+``migration_history``. Inspect ``peak_pending`` and per-source ``cycles``
+even when ``save_history=False``.
+
+For asynchronous events ``cycle`` and ``source_cycle`` give the sender's
+local count, and ``destination_cycle`` gives the recipient's count
+before the next interval. ``sent_nfe`` and ``nfe`` are the global calls
+claimed by send and delivery time, respectively. Calls already in flight
+can finish later. A seed determines native random streams. Concurrent
+completion order changes which snapshots survive, when RNG draws are
+used and potentially the final solution. Report worker count, backend,
+mode, quotas and repeated runs. For direct comparison of fixed
+trajectories use synchronous migration and deterministic objectives.
+
+.. literalinclude:: ../examples/60_async_migration.py
+   :language: python
+
+To run the same example using spawned workers in a POSIX shell, use
+``MHE_BACKEND=process python examples/60_async_migration.py``.

@@ -151,8 +151,9 @@ with disjoint limits as described in :doc:`island`. Thread counts are
 capped by the number of searches and CPUs. Each MEALPY solve uses single
 mode. Set native BLAS thread limits externally when needed. Use a thread-safe
 objective, repair and validation function. Thread completion order affects
-the history, credits and timings. Fixed quotas keep final results reproducible
-for deterministic searches without time limits. Equal archive scores use
+the history, credits and timings. Fixed quotas support reproducibility
+for deterministic independent and synchronous searches without time limits.
+Asynchronous migration depends on completion order even at fixed quotas. Equal archive scores use
 source name, then arrival within a source. Overlapping, non-transitive
 tolerance neighborhoods can still depend on arrival order. For exact
 deduplication set ``archive_tolerance=0``. Threads cannot accelerate

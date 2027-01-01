@@ -54,8 +54,8 @@ and step semantics separate. No publication or remote changes.
 | Weighted | black_box | stateful | Base searches |
 | Sequential | black_box | stateful | Serial stages |
 | Stacking | black_box | stateful | Base searches across all four strategies |
-| Cooperative | stateful | restart | Search rounds with a migration barrier |
-| Island | stateful | restart | Search rounds with a migration barrier |
+| Cooperative | stateful | restart | Synchronous rounds or asynchronous messages |
+| Island | stateful | restart | Synchronous rounds or asynchronous messages |
 | Adaptive | stateful | restart | Serial decisions |
 | Bandit | stateful | restart | Serial decisions |
 | Learned | stateful | restart | Serial decisions |
@@ -80,6 +80,11 @@ and step semantics separate. No publication or remote changes.
 - [x] Exercise [spawned island workers](examples/59_process_islands.py)
   with independent objective logs, worker loss, callback failures,
   heterogeneous islands, partial initialization and live migration.
+
+- [x] Verify [asynchronous migration](examples/60_async_migration.py)
+  in threads and processes. Block one island until three independent
+  sends demonstrate continued progress. Check quotas, delivery ordering,
+  inbox limits, triggers, interrupted searches and expired packets.
 
 ## Local verification for 0.1.0
 
@@ -190,7 +195,8 @@ The GitHub workflows were prepared locally. Remote CI and the large research
 configuration have not been run. Synchronous threading requires thread-safe
 objectives and explicit limits for direct comparison to serial islands.
 Partial epochs preserve measurements and retire the interrupted arm.
-Process workers require picklable problems. Asynchronous exchange is pending.
+Process workers require picklable problems. Concurrent asynchronous exchange
+can change the outcome when the operating system schedules workers differently.
 Before publication, check the other Python and platform targets.
 Revisit DS_GWO if a published MEALPY release adds a native update. Test more long runs and problem dimensions, especially
 for variable-cost initialization, shrinking populations and binary trees.
