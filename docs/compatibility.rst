@@ -510,23 +510,35 @@ the learned mating matrix and the complete native task trajectories.
 See :doc:`portfolios` for a two-task example.
 
 Verification scope
-^^^^^^^^^^^^^^^^^^
+------------------
 
-Tests exercise black-box population extraction and independent outer threads.
-Explicit starts and restarted islands are tested when supported. The exceptions
-above reject unsupported transfers before starting a search.
-For the real-valued cases the equivalence test uses a four-dimensional Sphere, seed 32, normally 12
-agents (see the class overrides in ``tests/conftest.py``) and five epochs for minimization and maximization. Exact classes are
-checked. Tests compare every trial vector and objective value in order.
-Each real-valued class also exchanges two migrants in both directions with a DE island
-on a shifted quadratic with unequal coordinate bounds. An additional test
-interrupts each native solve two calls beyond initialization and matches
+Tests exercise black-box population extraction and independent outer threads
+for the single-objective registry. Explicit starts and restarted islands
+are tested where supported. DevTPO, OriginalCLCO and OriginalPSS reject
+starting rows and restart transfers. The discrete and multitask suites
+use the problem types described above.
+
+For the 396 real-valued cases the equivalence test uses four-dimensional
+Sphere, seed 32 and five epochs in each objective direction. Most use
+12 agents. See ``tests/conftest.py`` for class-specific parameters. Tests
+compare every trial vector and objective value in order. Each class also
+exchanges migrants in both directions with a DE island on a shifted
+quadratic with unequal coordinate bounds. An additional test interrupts
+each black-box solve two calls beyond the nominal design size and matches
 every exported pair against an independent objective log. JADE needs
-``pop_size * pt >= 1``. MEALPY emits a version-change
-warning for OriginalSHADE. Unregistered classes may work through solve,
-subject to their own population, start and initialization conventions.
+``pop_size * pt >= 1``. These cases establish compatibility for tested
+configurations. They cannot certify every dimension or parameter choice.
+
 The reconstruction helper ``_new_with_parameters`` is release-specific.
 Recheck it and the full lifecycle before lifting the dependency pin.
+
+Run ``python -m pytest -q tests/test_repeated_migration.py`` to exercise
+repeated batch transfers for the 138 real-valued classes added during
+the second registry expansion. Three dimension and seed combinations
+cover minimization and maximization. Seven rounds target distinct first,
+middle and last slots where available. After each round the test matches
+all population members to actual objective calls. A final step checks
+that the updated state can produce the next generation.
 
 When a black-box search stops mid-generation, the population exported by
 OriginalTWO, EnhancedTWO, MLFA_GD, ICA, SSpiderO, PO, both ChameleonSA
@@ -534,7 +546,12 @@ variants, DSO and unverified classes can consist of
 completed observations. See :doc:`execution` for the exact rule and its
 metadata. Under some inputs LARO issues a divide-by-zero warning in its
 native rank calculation. The observed trial values remained finite in
-the verification runs. MHEnsemble leaves these warnings enabled.
+the verification runs. MEALPY emits a version-change warning for
+OriginalSHADE and deprecation warnings for L_SHADE and NumPy fix in TSA.
+The Python 3.10 run also reported matrix multiplication warnings inside
+evolution strategies, distribution models, LaMCTS, L2SMEA and MEALPY
+surrogate utilities. Their measured trials remained finite. MHEnsemble
+leaves these warnings enabled.
 
 Variable types
 --------------

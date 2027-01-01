@@ -24,17 +24,20 @@ neighborhood defined by ``archive_tolerance``. Select with ``best``,
 has a run-local context token. A new run requires a new evaluation.
 Use ``reevaluate=True`` in stateful cooperation to measure transferred
 points again. The acceptance test uses the sender's observation. A fresh
-observation at the receiver may be worse. In restart mode MEALPY always
-evaluates the new starting positions. Short restarted intervals can spend
-all calls on initialization, so allow enough for subsequent evolution.
+observation at the receiver may be worse. In restart mode a fresh MEALPY
+search evaluates the new starts. BSPGA can skip duplicate strings. Short
+restarted intervals can spend all calls on initialization, so allow enough
+for subsequent evolution.
 With stochastic objectives the best single sample may be
 optimistic. Report replicated evaluations and uncertainty separately.
 
 Population transfer and migration
 ---------------------------------
 
-The native solve path evaluates every start. It truncates a supplied
-transfer pool in order and fills missing rows with new encoded samples.
+The black-box adapter truncates a supplied transfer pool in order and
+fills missing rows with new encoded samples. DevTPO, OriginalCLCO and
+OriginalPSS require their own native initialization. Use stateful migration
+for those classes. BSPGA evaluates distinct starting strings.
 Stateful migration keeps the same optimizer instance, including its RNG.
 Select ``best`` for one point, ``top_k`` for up to the migration size,
 ``random``, ``tournament`` (up to three contestants), ``diverse`` or

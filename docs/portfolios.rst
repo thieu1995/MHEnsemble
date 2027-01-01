@@ -193,3 +193,14 @@ Inspect a grouped search, a multitask optimizer and a class without a native evo
 
 .. literalinclude:: ../examples/50_registry_audit.py
    :language: python
+
+Repeated migration from two sources
+-----------------------------------
+
+The three optimizers share an objective ledger and independent random
+streams. Each round collects both records before replacing any recipient.
+The batch keeps slot indices stable until AEMNA can rank its new members
+and update its elite moments. The receiver then continues its native search.
+
+.. literalinclude:: ../examples/51_batch_migration.py
+   :language: python

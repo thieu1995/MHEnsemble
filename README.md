@@ -73,6 +73,7 @@ Initial populations, probes, refinement, restarted populations and new combinati
 ```sh
 python -m pytest --cov=mhensemble --cov-report=term-missing
 python examples/01_quickstart.py
+python examples/50_registry_audit.py
 python -m benchmarks.run --config benchmarks/smoke.json
 python -m benchmarks.run --config benchmarks/registry.json
 python -m sphinx -W -b html docs docs/_build/html
