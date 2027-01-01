@@ -1,6 +1,39 @@
 Benchmarking
 ============
 
+Compare searches on a common budget
+-----------------------------------
+
+Begin with a single optimizer, an independent pair and a cooperative
+pair. Each method receives the same cap. Check ``nfe`` to see how many
+calls each method used before you compare their final values.
+
+.. literalinclude:: ../examples/24_optimizer_comparison.py
+   :name: example-24-optimizer-comparison
+   :language: python
+
+Benchmark and engineering problems
+----------------------------------
+
+Install ``mhensemble[benchmark]`` for the next two examples. OPFUNU
+provides the shifted function and its bounds. Respect each function's
+supported dimensions and its reference optimum when interpreting scores.
+
+.. literalinclude:: ../examples/19_opfunu_benchmark.py
+   :name: example-19-opfunu-benchmark
+   :language: python
+
+For the ENOPPY gear ratio design, the search runs in a continuous box.
+The objective rounds the proposed vector to integer tooth counts before
+scoring it. Use the same rounding rule when reporting the final design.
+
+.. literalinclude:: ../examples/20_engineering_optimization.py
+   :name: example-20-engineering-optimization
+   :language: python
+
+Repeat the experiment
+---------------------
+
 Run the small protocol from a checkout with the ``benchmark`` extra.
 
 .. code-block:: sh
@@ -49,6 +82,7 @@ reference. Positive rank-biserial effect favors the reference for
 minimization. Small smoke experiments are for integration checks only.
 
 .. literalinclude:: ../examples/25_complete_research_experiment.py
+   :name: example-25-complete-research-experiment
    :language: python
 
 All nine strategies with a held-out selector
@@ -82,4 +116,5 @@ Use those records to audit the deployed policy.
    :language: json
 
 .. literalinclude:: ../examples/58_compare_selectors.py
+   :name: example-58-compare-selectors
    :language: python

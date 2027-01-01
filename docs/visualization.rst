@@ -27,4 +27,5 @@ reported at coordination boundaries. Use ``save_history=False`` when
 only final records matter. Plots that need absent data raise ValueError.
 
 .. literalinclude:: ../examples/18_visualization.py
+   :name: example-18-visualization
    :language: python

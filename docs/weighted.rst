@@ -40,6 +40,7 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/03_weighted_ensemble.py
+   :name: example-03-weighted-ensemble
    :language: python
 
 Parallel combination

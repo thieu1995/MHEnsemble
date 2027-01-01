@@ -62,4 +62,5 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/08_cooperative_ensemble.py
+   :name: example-08-cooperative-ensemble
    :language: python

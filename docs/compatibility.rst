@@ -8,7 +8,8 @@ Local verification uses CPython 3.12.13, MEALPY 3.2.0 from PyPI, NumPy
 2.6.0, SciPy 1.18.1, pandas 3.1.2, Matplotlib 3.11.2, scikit-learn 1.10.0,
 OPFUNU 1.2.0 and ENOPPY 1.0.0. The core test environment uses CPython
 3.10.20, MEALPY 3.2.0, NumPy 2.2.6, SciPy 1.15.3, pandas 2.3.3 and
-Matplotlib 3.10.9. Other CI targets are prospective until run.
+Matplotlib 3.10.9. The `CI matrix <https://github.com/thieu1995/MHEnsemble/actions/workflows/ci.yml>`_
+covers Python 3.10 through 3.14.
 MEALPY declares Python >=3.8. MHEnsemble uses Python >=3.10 syntax and APIs.
 
 * Independent, weighted, sequential and stacking use ``black_box`` by default

@@ -47,7 +47,9 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/04_sequential_ensemble.py
+   :name: example-04-sequential-ensemble
    :language: python
 
 .. literalinclude:: ../examples/53_stage_patience.py
+   :name: example-53-stage-patience
    :language: python

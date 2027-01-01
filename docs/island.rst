@@ -45,12 +45,15 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/09_island_ensemble.py
+   :name: example-09-island-ensemble
    :language: python
 
 .. literalinclude:: ../examples/56_parallel_islands.py
+   :name: example-56-parallel-islands
    :language: python
 
 .. literalinclude:: ../examples/59_process_islands.py
+   :name: example-59-process-islands
    :language: python
 
 Asynchronous migration
@@ -117,6 +120,7 @@ used and potentially the final solution. Report worker count, backend,
 mode, quotas and repeated runs.
 
 .. literalinclude:: ../examples/60_async_migration.py
+   :name: example-60-async-migration
    :language: python
 
 To run the same example using spawned workers in a POSIX shell, use
@@ -159,6 +163,7 @@ Additional memory is proportional to the trial vectors in one outstanding
 interval per worker, even with history off.
 
 .. literalinclude:: ../examples/64_reproducible_async.py
+   :name: example-64-reproducible-async
    :language: python
 
 Recording and replaying a live schedule
@@ -193,4 +198,5 @@ For continuation of a paused experiment with an ordered schedule see
 Physical call order, elapsed time and process IDs can change.
 
 .. literalinclude:: ../examples/65_replay_async.py
+   :name: example-65-replay-async
    :language: python

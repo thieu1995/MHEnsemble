@@ -1,5 +1,6 @@
 include CITATION.cff CHANGELOG.md CONTRIBUTING.md RELEASE.md
-recursive-include docs *.rst *.py
+include .readthedocs.yaml
+recursive-include docs *.rst *.py *.css
 recursive-include examples *.py *.md
 recursive-include benchmarks *.py *.json *.md
 recursive-include tests *.py

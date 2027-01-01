@@ -44,6 +44,7 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/11_bandit_ensemble.py
+   :name: example-11-bandit-ensemble
    :language: python
 
 The first pull for each optimizer uses the same protected reservations

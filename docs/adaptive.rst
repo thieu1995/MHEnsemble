@@ -40,6 +40,7 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/10_adaptive_ensemble.py
+   :name: example-10-adaptive-ensemble
    :language: python
 
 Tight warm-up budgets
@@ -55,4 +56,5 @@ its measured improvements and leaves the active set. With surplus
 budget a complete epoch may still exceed the target.
 
 .. literalinclude:: ../examples/54_fair_warmup.py
+   :name: example-54-fair-warmup
    :language: python

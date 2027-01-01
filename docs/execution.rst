@@ -50,6 +50,7 @@ measured observation is available. See :doc:`compatibility` for classes
 requiring native initialization.
 
 .. literalinclude:: ../examples/52_stateful_stages.py
+   :name: example-52-stateful-stages
    :language: python
 
 Resuming a standalone native epoch
@@ -91,9 +92,11 @@ during initialization and at a first evolution boundary. One-trial
 epochs may finish exactly at that boundary.
 
 .. literalinclude:: ../examples/67_resume_initialization.py
+   :name: example-67-resume-initialization
    :language: python
 
 .. literalinclude:: ../examples/62_resume_epoch.py
+   :name: example-62-resume-epoch
    :language: python
 
 Initialization reservations
@@ -151,6 +154,7 @@ evaluations and search when choosing intervals. Direct MEALPY
 ``starting_solutions`` remain unsupported for these classes.
 
 .. literalinclude:: ../examples/57_native_transfers.py
+   :name: example-57-native-transfers
    :language: python
 
 Interrupted black-box transfers
@@ -177,6 +181,7 @@ replayed to repair a stale target. Stateful runs use the last completed
 population and retain partial observations separately.
 
 .. literalinclude:: ../examples/37_interrupted_transfer.py
+   :name: example-37-interrupted-transfer
    :language: python
 
 Reproducibility and parallel execution
@@ -208,6 +213,7 @@ deduplication set ``archive_tolerance=0``. Threads cannot accelerate
 every Python objective.
 
 .. literalinclude:: ../examples/17_parallel_execution.py
+   :name: example-17-parallel-execution
    :language: python
 
 Persistent processes for cooperative searches
@@ -260,4 +266,5 @@ uses coverage.py's multiprocessing and thread support to include both
 worker code and coordinator code in the coverage report.
 
 .. literalinclude:: ../examples/61_worker_budget_audit.py
+   :name: example-61-worker-budget-audit
    :language: python

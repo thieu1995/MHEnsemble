@@ -43,4 +43,5 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/12_learned_ensemble.py
+   :name: example-12-learned-ensemble
    :language: python

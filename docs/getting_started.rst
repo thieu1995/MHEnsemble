@@ -1,39 +1,28 @@
 Installation and first run
 ==========================
 
-Use Python 3.10 or newer. Install the core package in the interpreter
-that will run the experiment.
+Use Python 3.10 or newer. Install MHEnsemble from PyPI and check which
+versions your interpreter sees.
 
 .. code-block:: sh
 
-   python -m pip install "mhensemble==0.1.0"
+   python -m pip install mhensemble
    python -c "import mhensemble, mealpy; print(mhensemble.__version__, mealpy.__version__)"
 
-The versions should be 0.1.0 and 3.2.0. Use
-``python -m pip install "mhensemble[all]==0.1.0"`` for the optional
-plotting, machine learning and benchmark packages. The wheel contains
-the library. The source distribution and GitHub repository also contain
-the examples, tests and Sphinx sources.
-
-From a local checkout install the project with example dependencies.
+This guide covers MHEnsemble |release| with MEALPY 3.2.0. The core
+installation is enough for the first example. Optional extras add
+plotting and table support (``visualization``), learned selection
+(``ml``) and OPFUNU and ENOPPY problems (``benchmark``). To run every
+example, install all three together.
 
 .. code-block:: sh
 
-   python -m venv .venv
-   . .venv/bin/activate
-   python -m pip install -e '.[all]'
-   python examples/01_quickstart.py
+   python -m pip install "mhensemble[all]"
 
-On Windows PowerShell activate the virtual environment with
-``.venv\Scripts\Activate.ps1``. In a notebook install into the active
-kernel and restart it before the first import. Use a standalone script
-for multiprocessing examples. See :doc:`curve_fitting` for a complete
-experiment with two optimizers and a held-out test set.
-
-The core declares NumPy and MEALPY. MEALPY itself depends on SciPy,
-Matplotlib, pandas and tqdm. MHEnsemble imports its own plotting, table,
-statistical and learning integrations on demand. The ``ml`` extra installs
-scikit-learn. Install ``dev`` for tests, Sphinx and packaging.
+In a notebook, install into the active kernel and restart it before
+the first import. For multiprocessing, save the example as a Python file
+and keep the guarded main entry point. Browse :doc:`examples` by task
+or follow the :doc:`curve_fitting` tutorial for a complete experiment.
 
 Define a problem
 ----------------
@@ -44,6 +33,7 @@ the objective for nontrivial encodings. Pass one variable or a list
 of heterogeneous bounds. ``minmax`` controls selection and credit.
 
 .. literalinclude:: ../examples/01_quickstart.py
+   :name: example-01-quickstart
    :language: python
 
 The returned array is encoded. ``fitness`` is an actual finite observation.
@@ -64,11 +54,24 @@ no arguments. Use constructor parameters or MEALPY's ``set_parameters``.
 Arbitrary attribute edits after construction are outside the contract.
 
 .. literalinclude:: ../examples/22_heterogeneous_ensemble.py
+   :name: example-22-heterogeneous-ensemble
    :language: python
 
 .. literalinclude:: ../examples/38_registered_names.py
+   :name: example-38-registered-names
    :language: python
 
 Use ``get_params`` and ``set_params`` to inspect or update an ensemble.
 Every solve resets run state. ``reset`` releases the saved result. A trained
 selector remains a configuration input across solves.
+
+Maximize a score
+----------------
+
+Set ``minmax`` to ``"max"`` when larger scores are better. In this
+example every score is nonpositive, so a value closer to zero is better.
+The known maximum occurs when all four coordinates equal one.
+
+.. literalinclude:: ../examples/23_maximization.py
+   :name: example-23-maximization
+   :language: python

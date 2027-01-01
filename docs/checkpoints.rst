@@ -15,6 +15,7 @@ Use an exclusive path per run and only one writer. A finished file cannot
 be resumed. Keep an independent copy of any pause you intend to revisit.
 
 .. literalinclude:: ../examples/63_ensemble_checkpoint.py
+   :name: example-63-ensemble-checkpoint
    :language: python
 
 What is restored
@@ -101,6 +102,7 @@ crossing an interval and include completed observations only. For strict
 accounting over planned sessions use ``pause_after``.
 
 .. literalinclude:: ../examples/66_parallel_checkpoint.py
+   :name: example-66-parallel-checkpoint
    :language: python
 
 Run with spawned processes using

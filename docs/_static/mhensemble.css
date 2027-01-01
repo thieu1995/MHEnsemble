@@ -1,0 +1,49 @@
+/* Keep the navigation usable on narrow screens and at large text sizes. */
+.wy-nav-content {
+    max-width: 970px;
+}
+
+.rst-content .project-badges p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.project-badges a {
+    line-height: 1;
+}
+
+.guide-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 10px;
+    margin-bottom: 1.5rem;
+}
+
+.rst-content .guide-links p {
+    margin: 0;
+}
+
+.guide-links a {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: .65rem;
+    border: 1px solid #bad3dd;
+    border-radius: .4rem;
+    color: #164568;
+    background: #f3f9fb;
+    font-weight: bold;
+}
+
+.guide-links a:hover, .guide-links a:focus-visible {
+    color: #fff;
+    background: #164568;
+}
+
+.rst-content .wy-table-responsive table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

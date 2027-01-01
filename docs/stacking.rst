@@ -45,15 +45,19 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/05_stacking_elite.py
+   :name: example-05-stacking-elite
    :language: python
 
 .. literalinclude:: ../examples/06_stacking_weights.py
+   :name: example-06-stacking-weights
    :language: python
 
 .. literalinclude:: ../examples/07_stacking_blocks.py
+   :name: example-07-stacking-blocks
    :language: python
 
 .. literalinclude:: ../examples/16_budget_management.py
+   :name: example-16-budget-management
    :language: python
 
 Parallel base searches
@@ -67,4 +71,5 @@ single final optimizer. Latent coefficients always follow the order
 of successful base searches in the supplied configuration.
 
 .. literalinclude:: ../examples/55_parallel_levels.py
+   :name: example-55-parallel-levels
    :language: python

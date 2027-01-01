@@ -70,6 +70,7 @@ epochs finish. A list maintained by the loss independently audits the
 number of invocations and the best measured value.
 
 .. literalinclude:: ../examples/68_curve_fitting.py
+   :name: example-68-curve-fitting
    :language: python
    :linenos:
 

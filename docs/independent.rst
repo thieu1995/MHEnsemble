@@ -32,7 +32,9 @@ Runnable examples
 -----------------
 
 .. literalinclude:: ../examples/02_independent_ensemble.py
+   :name: example-02-independent-ensemble
    :language: python
 
 .. literalinclude:: ../examples/21_homogeneous_ensemble.py
+   :name: example-21-homogeneous-ensemble
    :language: python
