@@ -1,52 +1,55 @@
 # Changelog
 
-## 0.1.0 (2027-01-01)
+## 🚀 0.1.0 · 2027-01-01
 
-This first release targets Python 3.10+ and MEALPY 3.2.0. See the [release notes](RELEASE.md), [example catalog](examples/README.md) and [compatibility matrix](docs/compatibility.rst).
+The first release of MHEnsemble brings nine ways to coordinate single-objective optimizers under a shared evaluation budget. Requires Python 3.10+ and MEALPY 3.2.0.
 
-- Add a worked decay-curve example with separate optimization and held-out evaluation.
+[Release notes](RELEASE.md) · [Example catalog](examples/README.md) · [Compatibility guide](docs/compatibility.rst)
 
-- Resume interrupted native initialization with saved starts, per-variable generators and auxiliary populations.
-- Checkpoint concurrent ordered island searches and validate all recorded streams before live work resumes.
-- Record completion-driven asynchronous publication schedules and replay them on fresh searches.
-- Add deterministic asynchronous publication across threads and processes and forward interrupted restart reasons from workers.
-- Save and recover single-worker ensemble runs from verified JSON measurement journals, including partial initialization and mid-epoch pauses.
-- Resume interrupted standalone native epochs with verified proposal replay and cumulative call limits.
-- Retain the attempted seed on skipped process failures and audit worker accounting with a shared external counter.
-- Support asynchronous migration with local triggers, bounded per-edge messages and delivery statistics.
-- Run cooperative and island searches on persistent spawned workers with central per-call accounting.
-- Benchmark all nine strategies in a separate protocol with held-out objectives and audited training costs.
-- Add opt-in transfer after native initialization for DevTPO, OriginalCLCO and OriginalPSS.
-- Run synchronous cooperative and island searches on concurrent workers with disjoint caps.
-- Allow parallel weighted and stacking base searches with per-source minimum budgets and ratios.
-- Protect initialization and warm-up reservations from early native epoch overspend.
-- Track stage-local incumbents and forward savings after evaluation-based stage patience stops.
-- Support stateful execution for independent, weighted, sequential and all four stacking strategies.
-- Introduced nine single-objective coordination strategies, custom adapters and MEALPY integration.
-- Added call-level accounting, deterministic seed streams, migration, optional supervised selection and plots.
-- Added an experiment runner, examples, native equivalence tests and Sphinx guides.
-- Added seven PSO variants with explicit migration handling for phase, learning flags, personal memory and contracted bounds.
-- Added twelve grey wolf variants and four whale variants, including opposition initialization and stable slot selection in sorted populations.
-- Add stateful migration for 20 evolutionary variants, including CMA_ES steps, EP strategies and shrinking OriginalL_SHADE populations.
-- Support 29 biological and ecosystem optimizers with colony-specific initialization and rollback tests.
-- Add 26 human-based optimizers with DRA community updates, WarSO resets and cultural selection validation.
-- Add 17 mathematical and harmony optimizers and distinguish migrants with identical positions from different sources.
-- Support 31 physics-based optimizers, including cooling chains, orbital state and weighted opposition searches.
-- Enable 58 more swarm optimizers and compare complete proposal sequences and bidirectional island transfers across the registry.
-- Restore native history tails after interrupted intermediate updates in seven multi-phase swarms.
-- Handle individual memory in 22 additional swarms, including hummingbird visits, opposition starts and DBO position history.
-- Support 15 more swarm schedules and allow completed zero-evaluation epochs on tied populations.
-- Prevent stale target transfers from interrupted black-box runs using bounded observation storage and explicit provenance.
-- Expose a read-only registry of qualified MEALPY class names for Python and benchmark JSON and add a matched-budget variant comparison.
-- Add stateful support for 12 classes in nested groups and secondary populations.
-- Add stateful support for 11 classes in hierarchies, reefs and special initialization.
-- Add stateful support for 9 classes in cooperative subspaces and incremental swarms.
-- Add stateful support for 31 classes in distribution adaptation and single-parent strategies.
-- Add stateful support for 7 classes in dimension-dependent designs and surrogate populations.
-- Add stateful support for 22 classes in elections, heaps, local memories and indexed swarms.
-- Add stateful support for 17 classes in population models, active subspaces and genetic records.
-- Add stateful support for 18 classes in single-point search, annealing and local derivatives.
-- Add stateful support for 11 classes in adaptive populations and split differential evolution.
-- Add stateful support for 2 classes in discrete tours and binary partitions.
-- Report the missing native evolution step for DS_GWO and guard all execution modes.
-- Add a dedicated stateful multitask adapter for both MFEA variants with a shared call limit.
+### ✨ Ensemble strategies
+
+- **IndependentEnsemble** runs multiple configurations or optimizer families with uniform or weighted budgets.
+- **WeightedEnsemble** evaluates a combined candidate and retains the best observation across all searches.
+- **SequentialEnsemble** chains optimizers, transfers selected solutions and forwards unused calls when a stage stops early.
+- **StackingEnsemble** refines elite populations, optimizes mixture weights, combines variable blocks or searches from a shared archive.
+- **CooperativeEnsemble** and **IslandEnsemble** share evaluated solutions across populations with configurable migration, replacement and acceptance policies.
+- **AdaptiveEnsemble**, **BanditEnsemble** and **LearnedEnsemble** allocate calls using observed progress, online rewards or a fitted selection model.
+
+### 🧩 MEALPY integration
+
+- Added stateful execution for 398 exact single-objective optimizer classes, including variants. The [portfolio examples](docs/portfolios.rst) cover swarms, evolutionary algorithms, nested populations, cooperative subspaces, surrogate models, local searches and adaptive population sizes.
+- Preserved optimizer-specific state during migration, including particle velocities, personal bests, trial counters, learning flags and historical parameter memories.
+- Added explicit transfer after native initialization for DevTPO, OriginalCLCO and OriginalPSS. Preserved completed observations when a black-box search stops during a population update.
+- Added dedicated handling for ACO permutations and BSPGA binary strings, plus a separate multitask adapter for both MFEA variants.
+- Exposed a read-only registry of qualified class names. Rejected `GWO.DS_GWO` because MEALPY 3.2.0 supplies no native evolution step for it.
+
+### ⚡ Parallel search and migration
+
+- Added parallel base searches for independent, weighted and stacking ensembles with individual quotas. Reserved initialization and warm-up calls before scheduling further work.
+- Added thread workers and persistent spawned processes for cooperative and island ensembles. The coordinator accounts for each objective call, including migrant re-evaluations and failed invocations.
+- Added synchronous migration and asynchronous exchange with bounded messages per directed edge, local triggers and delivery statistics.
+- Added deterministic publication, recording of completion-driven schedules and replay. Process workers report interrupted restart reasons and the seeds of failed searches.
+
+### 💾 Checkpoints and reproducibility
+
+- Added independent random streams for searches, transfer, topology, migration and allocation.
+- Added in-memory continuation of interrupted initialization and native epochs. Replay checks the measured proposal sequence before reusing its observations.
+- Added JSON checkpoints for all nine ensembles in deterministic single-worker runs. Ordered asynchronous islands also support checkpoints across concurrent threads or processes.
+- Preserved the best completed observation and recorded actual call counts when a budget ends partway through a generation.
+
+### 📊 Results and research tools
+
+- Added an elite archive, per-optimizer contributions, convergence and diversity histories, allocation decisions and migration records.
+- Added JSON and CSV export, optional DataFrame conversion and twelve plots covering convergence, resource use, migration, rewards, fitness and runtime.
+- Added matched-budget benchmarks for individual optimizers and ensembles, paired comparisons, held-out selector evaluation and separate training-cost reporting.
+
+### 👨‍💻 Developer tools and extensions
+
+- Added interfaces for custom optimizers, aggregation, allocation, transfer, migration and repair policies.
+- Added native-equivalence checks, external objective counters, migration-state checks and recovery scenarios for interrupted searches.
+- Added GitHub Actions for Python 3.10–3.14, Sphinx API documentation, wheel and source builds, and release verification.
+
+### 📚 Documentation and examples
+
+- Added [69 runnable scripts](examples/README.md), including a [curve-fitting tutorial](docs/curve_fitting.rst) with separate training and held-out observations.
+- Added practical guides to [execution and budgets](docs/execution.rst), [checkpoint recovery](docs/checkpoints.rst), [parallel islands](docs/island.rst) and [benchmarking](docs/benchmarking.rst).

@@ -1,126 +1,337 @@
 # MHEnsemble
 
-**MHEnsemble: A Unified Python Framework for Ensemble, Cooperative, and Hybrid Metaheuristic Optimization**
+**A Unified Python Framework for Ensemble, Cooperative, and Hybrid Metaheuristic Optimization**
 
-MHEnsemble coordinates single-objective searches with [MEALPY](https://pypi.org/project/mealpy/3.2.0/). Use a portfolio when a single optimizer is hard to choose, transfer promising solutions between stages, or test whether cooperation is worth its cost. Every strategy shares one objective-call budget and keeps the best completed evaluation.
+Combine [MEALPY](https://pypi.org/project/mealpy/3.2.0/) optimizers to minimize or maximize a single objective. Give them a shared evaluation budget and choose how they work together. Every ensemble returns the best solution it actually evaluated, along with its fitness and the cost of finding it.
 
-## Installation
+[Quick start](#quick-start) · [Choose a strategy](#choose-a-strategy) · [Examples by task](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/README.md) · [Download the HTML guide](https://github.com/thieu1995/MHEnsemble/releases/download/v0.1.0/mhensemble-0.1.0-docs.zip)
 
-Use Python 3.10 or later. In a virtual environment, install the library with
+## Install
+
+Use Python 3.10 or later. Installing MHEnsemble also installs NumPy and MEALPY 3.2.0.
 
 ```sh
 python -m pip install mhensemble
 ```
 
-For reproducible experiments with this release, pin `mhensemble==0.1.0`.
-MEALPY 3.2.0 is pinned because stepping depends on its lifecycle. See
-[compatibility](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/compatibility.rst) for the tested environments and optimizer registry.
-
-| Goal | Command |
+| If you want to… | Install |
 |---|---|
-| Plot diagnostics and export tables | `python -m pip install 'mhensemble[visualization]'` |
-| Train a scikit-learn selector | `python -m pip install 'mhensemble[ml]'` |
-| Run benchmark suites | `python -m pip install 'mhensemble[benchmark]'` |
-| Run all examples | `python -m pip install 'mhensemble[all]'` |
-| Work on the source checkout | `python -m pip install -e '.[dev]'` |
-
-[Start here](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/getting_started.rst) · [Examples by task](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/README.md) · [API](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/api.rst) · [Download the release and HTML manual](https://github.com/thieu1995/MHEnsemble/releases/tag/v0.1.0)
+| Plot convergence or export a table | `python -m pip install "mhensemble[visualization]"` |
+| Train an optimizer selector | `python -m pip install "mhensemble[ml]"` |
+| Use OPFUNU or ENOPPY problems | `python -m pip install "mhensemble[benchmark]"` |
+| Run every example | `python -m pip install "mhensemble[all]"` |
 
 ## Quick start
+
+Suppose you want to find four parameters that minimize the squared distance to a target. In this example the target is known, so you can check how close the solution gets. Replace `objective` with your own simulation or loss function when you are ready.
 
 ```python
 import numpy as np
 from mealpy import DE, PSO, FloatVar
 from mhensemble import CooperativeEnsemble
 
-problem = dict(
-    bounds=FloatVar(lb=(-5.0,) * 5, ub=(5.0,) * 5),
-    minmax="min",
-    obj_func=lambda x: np.sum(x**2),
-    log_to=None,
-)
+target = np.array([1.5, -2.0, 0.5, 3.0])
+
+
+def objective(x):
+    return np.sum((x - target) ** 2)
+
+
+problem = {
+    "bounds": FloatVar(lb=(-5.0,) * 4, ub=(5.0,) * 4, name="x"),
+    "minmax": "min",
+    "obj_func": objective,
+    "log_to": None,
+}
+
+optimizers = [
+    PSO.OriginalPSO(epoch=100, pop_size=12),
+    DE.OriginalDE(epoch=100, pop_size=12),
+]
+
 model = CooperativeEnsemble(
-    optimizers=[PSO.OriginalPSO(epoch=100, pop_size=12), DE.OriginalDE(epoch=100, pop_size=14)],
+    optimizers=optimizers,
     topology="ring",
     migration_interval=2,
     migration_size=2,
-    max_evaluations=500,
+    max_evaluations=600,
     seed=42,
 )
 result = model.solve(problem)
-print(result.summary(), result.solution, result.optimizer_evaluations)
+
+print("Best parameters", result.solution)
+print("Squared error", result.fitness)
+print("Objective calls", result.nfe)
+print("Calls per optimizer", result.optimizer_evaluations)
 ```
 
-Set `minmax="max"` for maximization. Each solve creates fresh optimizers and independent seeded streams. Pass a sequence, a name-to-instance mapping, zero-argument factories or dictionaries with `name`, `optimizer` and `params`. [Examples](https://github.com/thieu1995/MHEnsemble/tree/v0.1.0/examples/) include a [custom backend](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/13_custom_optimizer.py), [learned selection](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/12_learned_ensemble.py), [engineering design](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/20_engineering_optimization.py) and [twelve plots](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/18_visualization.py).
+Here is one run with the settings above. Numerical results can vary across environments.
 
-## Choosing a strategy
+```text
+Best parameters [ 1.50089061 -1.99631296  0.49620288  2.99691477]
+Squared error 3.8324245416819775e-05
+Objective calls 600
+Calls per optimizer {'OriginalPSO': 300, 'OriginalDE': 300}
+```
 
-| Class | Coordination | Black-box mode | Stateful mode |
+Particle swarm optimization (PSO) and differential evolution (DE) each maintain a population of 12 solutions. Every two epochs they can exchange up to two candidates per direction. The **600 calls are shared** across both optimizers, including initialization. A squared error of zero means an exact match.
+
+For maximization, set `"minmax": "max"` and return the score you want to maximize. For different variable ranges, supply one lower and upper bound per coordinate.
+
+## Choose a strategy
+
+| What do you want to do? | Class |
+|---|---|
+| Run several searches and keep the best answer | [IndependentEnsemble](#independent-searches) |
+| Combine several good solutions into a new candidate | [WeightedEnsemble](#weighted-combination) |
+| Pass promising solutions to the next optimizer | [SequentialEnsemble](#sequential-search) |
+| Give a final optimizer a pool of strong starting points | [StackingEnsemble](#stacking-and-refinement) |
+| Share promising candidates while optimizers run | [CooperativeEnsemble](#quick-start) |
+| Control which populations can exchange candidates | [IslandEnsemble](#islands-and-migration) |
+| Give more calls to optimizers making progress | [AdaptiveEnsemble](#adaptive-allocation) |
+| Choose one optimizer for the next search interval | [BanditEnsemble](#bandit-selection) |
+| Predict which optimizer to run using earlier experiments | [LearnedEnsemble](#learned-selection) |
+
+The examples below reuse `problem`, `optimizers`, and `np` from the quick start. Run any one after the quick start. Each `solve()` starts a fresh search, so you can reuse the optimizer configurations safely.
+
+### Independent searches
+
+Use this as a baseline to see what each optimizer finds on its own. The 2:1 ratio gives PSO 400 calls and DE 200 when both use their full allocations.
+
+```python
+from mhensemble import IndependentEnsemble
+
+independent = IndependentEnsemble(
+    optimizers={"swarm": optimizers[0], "de": optimizers[1]},
+    allocation="weighted",
+    budget_ratios=[2, 1],
+    max_evaluations=600,
+    seed=42,
+)
+baseline = independent.solve(problem)
+print(baseline.fitness, baseline.optimizer_evaluations)
+```
+
+### Weighted combination
+
+For continuous parameters, form a weighted mean of the two best vectors. Rank weighting gives the better solution more influence. The ensemble evaluates the mean and keeps the best solution seen, even when the mean performs poorly.
+
+```python
+from mhensemble import WeightedEnsemble
+
+weighted = WeightedEnsemble(
+    optimizers=optimizers,
+    weighting="rank",
+    aggregation="mean",
+    max_evaluations=600,
+    seed=42,
+)
+combined = weighted.solve(problem)
+print(combined.fitness, combined.history.aggregations)
+```
+
+### Sequential search
+
+Run PSO first, then pass its four strongest candidates to DE. Changing the order changes which optimizer explores first and which one refines the result.
+
+```python
+from mhensemble import SequentialEnsemble
+
+chain = SequentialEnsemble(
+    optimizers=optimizers,
+    transfer="top_k",
+    top_k=4,
+    max_evaluations=600,
+    seed=42,
+)
+refined = chain.solve(problem)
+print(refined.solution, refined.allocation_history)
+```
+
+### Stacking and refinement
+
+Spend 70% of the budget on PSO and DE. Seed a grey wolf optimizer with the best candidates from both searches and use the remaining budget to refine them.
+
+```python
+from mealpy import GWO
+from mhensemble import StackingEnsemble
+
+stack = StackingEnsemble(
+    base_optimizers=optimizers,
+    final_optimizer=GWO.OriginalGWO(epoch=100, pop_size=12),
+    stacking_strategy="elite_population",
+    top_k=6,
+    base_budget_ratio=0.7,
+    max_evaluations=600,
+    seed=42,
+)
+stacked = stack.solve(problem)
+print(stacked.fitness, stacked.optimizer_evaluations)
+```
+
+You can also [optimize the mixture weights](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/06_stacking_weights.py) or [combine blocks of variables](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/07_stacking_blocks.py).
+
+### Islands and migration
+
+A directed ring gives each island one neighbor to send candidates to. Here, three populations share two workers. With `async_order="deterministic"`, the islands share results in a fixed order. Keep the objective deterministic and reuse the seed and worker count to repeat the exchange sequence.
+
+```python
+from mealpy import GWO
+from mhensemble import IslandEnsemble
+
+islands = IslandEnsemble(
+    optimizers=[*optimizers, GWO.OriginalGWO(epoch=100, pop_size=16)],
+    topology="ring",
+    migration_interval=2,
+    migration_size=1,
+    migration_mode="asynchronous",
+    async_order="deterministic",
+    n_jobs=2,
+    max_evaluations=600,
+    seed=42,
+)
+distributed = islands.solve(problem)
+accepted = sum(event["accepted"] for event in distributed.migration_history)
+print("Accepted migrants", accepted)
+```
+
+Threads are the default. For CPU-intensive Python objectives, see the [multiprocessing example](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/59_process_islands.py). For experiments driven by worker completion times, [record and replay a schedule](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/65_replay_async.py).
+
+### Adaptive allocation
+
+Give both optimizers a chance to explore. Then adjust how many evaluations each receives using the improvement per call.
+
+```python
+from mhensemble import AdaptiveEnsemble
+
+adaptive = AdaptiveEnsemble(
+    optimizers=optimizers,
+    allocation="per_evaluation",
+    warmup_budget=36,
+    allocation_interval=60,
+    min_allocation=6,
+    max_evaluations=600,
+    seed=42,
+)
+allocated = adaptive.solve(problem)
+print(allocated.optimizer_evaluations)
+```
+
+### Bandit selection
+
+Choose one optimizer at a time. Sliding-window UCB balances recent progress against uncertainty about less frequently selected optimizers.
+
+```python
+from mhensemble import BanditEnsemble
+
+bandit = BanditEnsemble(
+    optimizers=optimizers,
+    policy="sliding_window_ucb",
+    reward="relative",
+    window=5,
+    selection_interval=36,
+    max_evaluations=600,
+    seed=42,
+)
+selected = bandit.solve(problem)
+print(selected.metadata["bandit"])
+```
+
+### Learned selection
+
+Install `mhensemble[ml]` for this example. Train a regressor on three related problems, then use it on the original four-parameter problem. Each training row describes an optimizer before its next search interval. The label measures its subsequent improvement per call.
+
+```python
+from sklearn.ensemble import RandomForestRegressor
+from mhensemble import LearnedEnsemble
+
+selector = LearnedEnsemble(
+    optimizers=optimizers,
+    estimator=RandomForestRegressor(n_estimators=32, random_state=42),
+    warmup_budget=36,
+    selection_interval=36,
+    max_evaluations=600,
+    seed=42,
+)
+
+features, labels = [], []
+training_calls = 0
+for seed, shift in enumerate([-2.5, 0.0, 2.5]):
+    training_problem = dict(problem, obj_func=lambda x, s=shift: np.sum((x - s) ** 2))
+    X, y, calls = selector.set_params(seed=seed).collect_training_data(training_problem)
+    features.append(X)
+    labels.append(y)
+    training_calls += calls
+
+selector.fit(np.vstack(features), np.concatenate(labels))
+prediction_run = selector.set_params(seed=42).solve(problem)
+print("Training calls", training_calls)
+print("Deployment calls", prediction_run.nfe)
+print("Best fitness", prediction_run.fitness)
+```
+
+Keep the training cost separate when comparing this strategy with methods that learn during a single run. See the [full comparison](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/58_compare_selectors.py) for an experiment with multiple benchmark families.
+
+## Choose how the optimizers run
+
+| Strategies | Default `execution_mode` | Alternative | Parallel work |
 |---|---|---|---|
-| IndependentEnsemble | Multi-start or mixed search, optional threads | black_box | stateful |
-| WeightedEnsemble | Combine incumbents after optional parallel searches | black_box | stateful |
-| SequentialEnsemble | Chained starts and stage budgets | black_box | stateful |
-| StackingEnsemble | Refine [parallel base searches](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/55_parallel_levels.py) using elites, an archive, simplex weights or blocks | black_box | stateful |
-| CooperativeEnsemble | Exchange populations or archive elites at shared or local boundaries | restart | stateful |
-| IslandEnsemble | [Parallel islands](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/56_parallel_islands.py) on directed or undirected graphs | restart | stateful |
-| AdaptiveEnsemble | Reallocate intervals from measured progress | restart | stateful |
-| BanditEnsemble | Select an arm with bounded rewards | restart | stateful |
-| LearnedEnsemble | Select with an offline regressor | restart | stateful |
+| Independent, weighted, stacking | `"black_box"` | `"stateful"` | Base searches can use threads. |
+| Sequential | `"black_box"` | `"stateful"` | Each stage waits for the previous one. |
+| Cooperative, island | `"stateful"` | `"restart"` | Populations can use threads or processes. |
+| Adaptive, bandit, learned | `"stateful"` | `"restart"` | Decisions run in sequence. |
 
-Set `execution_mode` explicitly when changing modes. Stateful operation continues one live instance per search. Independent, weighted, sequential and stacking runs default to `black_box` and can also [step each stage](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/52_stateful_stages.py). Repeated sequential stages always start fresh. See the [verified class registry](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/compatibility.rst) for the exact MEALPY classes and [runnable portfolios](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/portfolios.rst) for family-specific examples. Inspect an instance with `mhensemble.adapters.capabilities(optimizer)` or import `STATEFUL_CLASSES` from `mhensemble.adapters`. MEALPY 3.2.0's `GWO.DS_GWO` inherits an empty evolution method and is rejected before optimization. Restarting transfers positions into a fresh solve and evaluates starts again. DevTPO, OriginalCLCO and OriginalPSS need [explicit transfer after native initialization](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/57_native_transfers.py).
+In black-box mode, each search uses MEALPY's `solve()`. Stateful mode advances an optimizer one epoch at a time and retains its internal memory. Restart mode starts a fresh search from transferred positions. For example, a restarted PSO swarm starts with new velocities.
 
-Cooperative and island searches support [persistent worker processes](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/59_process_islands.py). Set `parallel_backend="process"` and `n_jobs=2` in a guarded Python script with an importable objective. Each stateful island stays on its assigned worker. The parent grants every objective call, including migrant re-evaluations. Threads remain the default.
+The [compatibility guide](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/compatibility.rst) lists 398 MEALPY classes and variants available in stateful mode. Check the encoding requirements before combining discrete or mixed variables. Arithmetic means and mixture weights assume continuous parameters.
 
-Set `migration_mode="asynchronous"` for [exchange at local boundaries](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/60_async_migration.py) with threads or processes. Faster islands can continue while others are still evolving. Each edge retains the latest waiting snapshot. Inspect `result.metadata["asynchronous"]` for delivery counts. With concurrent workers, arrival order and results may vary at a fixed seed. Set [`async_order="deterministic"`](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/64_reproducible_async.py) with a fixed seed and no time limit for reproducible migration, convergence and credits. To reproduce a latency-driven run, [record and replay its publication schedule](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/65_replay_async.py). Each replay uses a fresh evaluation budget. Synchronous migration remains the default.
+The evaluation budget is a ceiling. A search can finish sooner if it reaches its epoch limit. Initialization, new aggregate candidates, refinement and any migrant re-evaluations all count toward `max_evaluations`. Use `result.nfe` to compare what different strategies actually spent.
 
-The registry covers **398 exact classes** in MEALPY 3.2.0. This count includes variants. Tests compare every objective call against seeded native runs in both directions and check two-way migration with a DE island for real-valued cases. ACO and BSPGA have separate native and homogeneous island tests on permutations and binary strings. Use `mhensemble.adapters.STATEFUL_BY_NAME` to look up qualified names such as `GWO.OGWO` and `PSO.CL_PSO`. The [Python example](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/38_registered_names.py) and [benchmark configuration](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/benchmarks/registry.json) use the same names.
+## Read and save your results
 
-## From a first solve to an experiment
+Every strategy returns an `EnsembleResult`. Use `result` from the quick start or substitute the result of any example above.
 
-Follow the [decay-curve tutorial](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/curve_fitting.rst) to estimate three
-parameters with different bounds. The [complete example](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/68_curve_fitting.py)
-compares independent and cooperative searches under the same call limit.
-It records training loss, checks the objective count independently, computes
-held-out error and saves full JSON histories. The example uses simulated
-data so you can run it offline.
+| Field | How to use it |
+|---|---|
+| `solution`, `fitness` | Retrieve the best evaluated vector and its objective value. |
+| `nfe`, `runtime`, `termination_reason` | Check the actual number of objective calls, elapsed seconds and reason for stopping. |
+| `optimizer_evaluations` | See how the budget was divided among searches and any refinement or aggregation step. |
+| `optimizer_contributions` | Inspect incumbent improvements, accepted migrants and allocation percentages. |
+| `convergence`, `history` | Follow progress over objective calls and inspect coordination decisions. |
+| `archive` | Retrieve other high-quality candidates for further study. |
 
-For new problems, start with an independent baseline, record the seed,
-and inspect `result.nfe` before comparing methods. Use
-`result.save("run.json")` for the full record or
-`result.plot_convergence(path="curve.svg")` for a figure. Comparisons across
-algorithms should use cumulative objective calls because epochs can differ in cost.
-
-## Measurement and research
-
-For tasks with distinct objectives, the separate [multitask example](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/49_multitask.py) runs `MFEA.OriginalMFEA` and `MFEA.OriginalMFEAII` with one budget and an incumbent per task. Use `MealpyMultitaskStepAdapter` from `mhensemble.adapters`. These two classes are outside the single-objective registry.
-
-Initial populations, probes, refinement, restarted populations and new combinations all consume calls. Stateful exchange reuses an evaluated target within a run unless re-evaluation is requested. Exhaustion can interrupt an epoch. Inspect `result.nfe`, `termination_reason`, `optimizer_contributions`, `history` and `metadata`. Configured epochs or time limits may terminate search before the cap.
-
-A standalone MEALPY step adapter can [finish interrupted initialization](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/67_resume_initialization.py) and [resume a partial epoch](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/62_resume_epoch.py) under a larger cumulative call limit. Previously measured trials are verified in order and reused without repeating objective calls.
-
-All nine ensembles support [JSON checkpoints](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/checkpoints.rst) in deterministic single-worker runs. Set `checkpoint_path`, `objective_id` and `pause_after` in `solve`, then use [model.resume](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/63_ensemble_checkpoint.py) with the same configuration and final budget. Cooperative and island runs can also [checkpoint concurrent threads and processes](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/66_parallel_checkpoint.py) in deterministic or replayed asynchronous order.
-
-[Research notes](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/research.rst) connect the design to ensemble search, heterogeneous islands, online portfolios and trajectory-based algorithm selection. These coordination policies are MHEnsemble implementations inspired by those ideas. No performance advantage is assumed.
-
-## Local verification
-
-Run these commands from a checkout with the development dependencies installed.
-
-```sh
-python -m pytest --cov=mhensemble --cov-report=term-missing
-python examples/01_quickstart.py
-python examples/50_registry_audit.py
-python examples/59_process_islands.py
-python examples/60_async_migration.py
-python examples/61_worker_budget_audit.py
-python -m benchmarks.run --config benchmarks/smoke.json
-python -m benchmarks.run --config benchmarks/registry.json
-python -m benchmarks.run --config benchmarks/strategies.json
-python -m sphinx -W -b html docs docs/_build/html
-python -m build
-python -m twine check --strict dist/*
+```python
+result.save("run.json")
+result.save("optimizers.csv")
+figure, axes = result.plot_convergence(path="convergence.svg")
 ```
 
-Read the [guide](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/index.rst), [benchmark protocol](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/benchmarks/README.md) and [contribution guide](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/CONTRIBUTING.md). Cite the software version with [CITATION.cff](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/CITATION.cff) and credit the optimizers and benchmark suites used in your work.
+The JSON file contains the full run record. The CSV contains one row per evaluation source. For additional figures, see [visualizing a run](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/18_visualization.py).
 
-[MIT license](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/LICENSE) © 2026 Nguyen Van Thieu.
+## Pause and resume an expensive run
+
+Choose the final budget before starting. The quick-start model has a 600-call cap. Pause after 200 calls, then resume with the same model configuration, objective and identifier. Choose a new file path for each experiment.
+
+```python
+paused = model.solve(
+    problem,
+    checkpoint_path="search.json",
+    objective_id="four-parameter-fit-v1",
+    pause_after=200,
+)
+resumed = model.resume(problem, "search.json", objective_id="four-parameter-fit-v1")
+print(resumed.metadata["checkpoint"])
+```
+
+`resumed.nfe` includes the earlier measurements. The objective is called only for new measurements. For a new Python session, recreate the same problem and model before calling `resume`. See the [checkpoint guide](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/docs/checkpoints.rst) for periodic recovery, parallel execution and reproducibility requirements.
+
+## More examples
+
+- [Fit a decay curve](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/68_curve_fitting.py) with different bounds per parameter and evaluate on held-out observations.
+- [Optimize a gear ratio](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/20_engineering_optimization.py) with integer decoding and ENOPPY.
+- [Maximize a shifted objective](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/23_maximization.py) or work with [permutations and binary strings](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/48_discrete_islands.py).
+- [Compare optimizer portfolios](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/examples/24_optimizer_comparison.py) using the same objective and budget.
+
+## Citation and license
+
+For research, cite the version you used with [CITATION.cff](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/CITATION.cff) and credit the underlying optimizers and benchmark suites. MHEnsemble is available under the [MIT license](https://github.com/thieu1995/MHEnsemble/blob/v0.1.0/LICENSE).
