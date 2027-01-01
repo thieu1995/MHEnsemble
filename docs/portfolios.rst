@@ -160,3 +160,11 @@ Compare actual call counts for single-point arms with different per-step costs.
 
 .. literalinclude:: ../examples/46_local_search.py
    :language: python
+
+Adaptive populations and split differential evolution
+-----------------------------------------------------
+
+Inspect the live population after each native generation.
+
+.. literalinclude:: ../examples/47_adaptive_populations.py
+   :language: python

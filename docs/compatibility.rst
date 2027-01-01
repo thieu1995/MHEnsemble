@@ -21,9 +21,9 @@ Stateful registry
 -----------------
 
 The installed 3.2.0 release lists 401 distinct optimizer classes through
-``mealpy.get_all_optimizers(verbose=False)``. The 385 classes below passed
+``mealpy.get_all_optimizers(verbose=False)``. The 396 classes below passed
 the tests in the verification scope. They include algorithm variants.
-The other 16 classes have no stateful registration. The read-only
+The other 5 classes have no stateful registration. The read-only
 ``mhensemble.adapters.STATEFUL_BY_NAME`` mapping uses the exact names
 below. An arbitrary dotted import path is never executed.
 
@@ -446,6 +446,23 @@ analytical gradient must not call the objective outside the wrapper.
 Use scalar box problems. SQP rejects separate constraint callbacks because
 the shared archive ranks scalar fitness only. Encode feasibility through a
 repair function or an objective penalty.
+
+Adaptive populations and split differential evolution
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``AGSK.OriginalAGSK``, ``COLSHADE.OriginalCOLSHADE``, ``DE.SAP_DE``,
+``EnMODE.OriginalEnMODE``, ``EsCMAgES.OriginalEsCMAgES``, ``FROFI.OriginalFROFI``,
+``IMODE.OriginalIMODE``, ``J2020.OriginalJ2020``,
+``LSHADEcnEpSin.OriginalLSHADEcnEpSin``, ``MA.OriginalMA``, ``SHADE.L_SHADE``.
+
+SAP_DE restores its configured starting size after a previous run. J2020
+retains both pools and initializes new control parameters. AGSK assigns a
+fresh knowledge rate. MA keeps the exact measured point and encodes its
+nearest chromosome for reproduction only. Offspring require fresh evaluations.
+The four feasibility-aware classes support scalar box objectives here. As
+with SQP, separate constraint callbacks are rejected. Use a scalar penalty
+or repair. EsCMAgES can restart internally and translates its local mean on
+improvement. L_SHADE is a deprecated MEALPY alias for DevL_SHADE.
 
 Verification scope
 ^^^^^^^^^^^^^^^^^^

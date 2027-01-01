@@ -108,6 +108,27 @@ def install_migrant(opt: m.Optimizer, i: int, p: Candidate) -> Agent:
     if type(opt) is m.ABC.OriginalABC:
         opt.trials[i] = 0
     _swarm_memory(opt, i, agent)
+    if type(opt) is m.AGSK.OriginalAGSK:
+        # Sample one new native learning rate without redrawing the rest.
+        agent.knowledge_rate = (
+            opt.generator.random()
+            if opt.generator.random() < 0.5
+            else opt.generator.integers(1, 21)
+        )
+    elif type(opt) is m.J2020.OriginalJ2020:
+        opt._finalize_agent(agent)
+    elif type(opt) is m.MA.OriginalMA:
+        # Preserve the exact measured phenotype. Only offspring use this code.
+        width = opt.problem.ub - opt.problem.lb
+        ratio = np.divide(
+            agent.solution - opt.problem.lb,
+            width,
+            out=np.zeros_like(width, dtype=float),
+            where=width > 0,
+        )
+        bits = opt.bits_per_param
+        values = np.rint(np.clip(ratio, 0, 1) * ((1 << bits) - 1)).astype(np.int64)
+        agent.bitstring = "".join(format(value, f"0{bits}b") for value in values)
     if type(opt) in LOCAL_TRAJECTORIES:
         move_local_search(opt, agent)
     if type(opt) in MODEL_SEARCHES:

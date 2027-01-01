@@ -56,6 +56,7 @@ def registered_model(cls, epoch=5):
     if cls is m.PO.OriginalPO:
         return cls(epoch=epoch, pop_size=4)
     overrides = {
+        m.MA.OriginalMA: dict(max_local_gens=3),
         m.CHIO.DevCHIO: dict(max_age=1),
         m.EfficientGO.OriginalEfficientGO: dict(inner_evals=32),
         m.SACCEAMII.OriginalSACCEAMII: dict(group_size=2, inner_epoch=2),

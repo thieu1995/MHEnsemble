@@ -343,6 +343,14 @@ class MealpyStepAdapter:
             if isinstance(opt, (ContinuousSearch, FeasibilityMixin)):
                 # Native intermediate probes compete with the population in _record.
                 opt._finalize_agent(agent)
+                if type(opt) is m.EsCMAgES.OriginalEsCMAgES and opt._cost(agent) < opt._cost(
+                    opt._local_best
+                ):
+                    opt.mean = agent.solution.copy()
+                    opt._local_best = agent.copy()
+                    opt._previous_cost = opt._cost(agent)
+                    opt.age = 0
+                    opt._restart_pending = False
             installed += 1
         if installed:
             ordered, opt.g_best = opt.update_global_best_agent(opt.pop, save=False)

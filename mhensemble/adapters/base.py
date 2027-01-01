@@ -90,7 +90,9 @@ class MealpyAdapter(OptimizerAdapter):
     def __init__(self, optimizer: mealpy.Optimizer):
         if not isinstance(optimizer, mealpy.Optimizer):
             raise TypeError("Expected a MEALPY optimizer")
-        size = optimizer.pop_size
+        size = (
+            optimizer.fixed_pop_size if type(optimizer) is mealpy.DE.SAP_DE else optimizer.pop_size
+        )
         if type(optimizer) in DESIGN_SEARCHES:
             # A previously solved instance can still hold the last design size.
             size = optimizer.get_parameters().get("pop_size")

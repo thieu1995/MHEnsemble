@@ -458,7 +458,22 @@ LOCAL_TRAJECTORIES = (
     m.SRS.OriginalSRS,
 )
 
+ADAPTIVE_POPULATIONS = (
+    m.AGSK.OriginalAGSK,
+    m.COLSHADE.OriginalCOLSHADE,
+    m.DE.SAP_DE,
+    m.EnMODE.OriginalEnMODE,
+    m.EsCMAgES.OriginalEsCMAgES,
+    m.FROFI.OriginalFROFI,
+    m.IMODE.OriginalIMODE,
+    m.J2020.OriginalJ2020,
+    m.LSHADEcnEpSin.OriginalLSHADEcnEpSin,
+    m.MA.OriginalMA,
+    m.SHADE.L_SHADE,
+)
+
 STATEFUL_CLASSES = (
+    *ADAPTIVE_POPULATIONS,
     *LOCAL_TRAJECTORIES,
     *MODEL_SEARCHES,
     *SOCIAL_SEARCHES,
@@ -481,6 +496,7 @@ STATEFUL_CLASSES = (
 )
 
 DYNAMIC_STATE = (
+    *ADAPTIVE_POPULATIONS,
     *LOCAL_TRAJECTORIES,
     *MODEL_SEARCHES,
     *SOCIAL_SEARCHES,
